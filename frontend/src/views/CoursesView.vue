@@ -257,6 +257,7 @@
           </div>
           <div class="modal-body">
             <form @submit.prevent="handleSubmit">
+              <div v-if="priceNotice" class="alert alert-warning" role="alert">{{ priceNotice }}</div>
               <input type="hidden" :value="selectedCourse.id" />
               <input type="hidden" :value="selectedCourse.title" />
               <div class="mb-3">
@@ -315,7 +316,7 @@
                 class="btn btn-primary w-100"
                 :disabled="submitting"
               >
-                {{ submitting ? '送出中...' : '送出報名' }}
+                {{ submitting ? '送出中...' : priceNotice ? '確認新價格並重新送出' : '送出報名' }}
               </button>
             </form>
           </div>
@@ -328,7 +329,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { useCourses, submitRegistration } from '../composables/useApi'
+import { ApiError, useCourses, submitRegistration } from '../composables/useApi'
 import SectionTitle from '../components/SectionTitle.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
 import type { Course } from '../types'
@@ -338,6 +339,7 @@ const selectedCourse = ref<Course | null>(null)
 const showDetailModal = ref(false)
 const showRegModal = ref(false)
 const submitting = ref(false)
+const priceNotice = ref('')
 
 const form = reactive({
   name: '',
@@ -399,6 +401,7 @@ function openRegistration() {
   form.email = ''
   form.phone = ''
   form.participants = 1
+  priceNotice.value = ''
   showRegModal.value = true
 }
 
@@ -412,12 +415,18 @@ async function handleSubmit() {
       email: form.email,
       phone: form.phone,
       participants: form.participants,
-      total_fee: calculatedFee.value,
+      expected_price: selectedCourse.value.price,
     })
     alert('報名成功！')
     showRegModal.value = false
-  } catch {
-    alert('報名失敗，請稍後再試。')
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'PRICE_CHANGED' &&
+        Number.isSafeInteger(error.currentPrice) && error.currentPrice! >= 0 && selectedCourse.value) {
+      selectedCourse.value = { ...selectedCourse.value, price: error.currentPrice! }
+      priceNotice.value = `課程價格已改為 NT$ ${error.currentPrice}，目前費用為 NT$ ${calculatedFee.value}。請確認後重新送出。`
+    } else {
+      alert(error instanceof Error ? error.message : '報名失敗，請稍後再試。')
+    }
   } finally {
     submitting.value = false
   }

@@ -1,7 +1,20 @@
 import { ref } from 'vue'
-import type { News, Course, Member, PhotoAlbum, Registration, AdminStats } from '../types'
+import type { News, Course, Member, PhotoAlbum, AdminStats } from '../types'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8787'
+
+export class ApiError extends Error {
+  readonly status: number
+  readonly code?: string
+  readonly currentPrice?: number
+
+  constructor(message: string, status: number, code?: string, currentPrice?: number) {
+    super(message)
+    this.status = status
+    this.code = code
+    this.currentPrice = currentPrice
+  }
+}
 
 // R2 圖片 URL 生成
 export function getImageUrl(category: 'member' | 'news' | 'course', id: string): string {
@@ -20,8 +33,17 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
   const res = await fetch(`${API_BASE}${path}`, { ...options, headers })
   if (!res.ok) {
-    const error = await res.json().catch(() => ({ error: '請求失敗' }))
-    throw new Error((error as { error: string }).error || `HTTP ${res.status}`)
+    const error = await res.json().catch(() => ({ error: '請求失敗' })) as {
+      error?: string
+      code?: string
+      current_price?: number
+    }
+    throw new ApiError(
+      error.error || `HTTP ${res.status}`,
+      res.status,
+      error.code,
+      error.current_price,
+    )
   }
   return res.json()
 }
@@ -99,9 +121,9 @@ export async function submitRegistration(data: {
   email?: string
   phone?: string
   participants?: number
-  total_fee?: number
+  expected_price: number
 }) {
-  return request<{ id: string; message: string }>('/api/registrations', {
+  return request<{ id: string; total_fee: number; message: string }>('/api/registrations', {
     method: 'POST',
     body: JSON.stringify(data),
   })
