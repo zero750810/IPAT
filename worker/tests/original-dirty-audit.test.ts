@@ -108,6 +108,24 @@ test('registration deletion reports success even when no row changed', async () 
   assert.match(sql, /^DELETE FROM registrations WHERE id = \?$/)
 })
 
+test('registration update has no management route', async () => {
+  const token = await createToken({ username, role: 'admin' }, key)
+  const response = await adminApp().request('/api/admin/registrations/fake-id', {
+    method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Changed' }),
+  }, env(key))
+  assert.equal(response.status, 404)
+})
+
+test('registration delete database failure returns a server error', async () => {
+  const db = { prepare() { return { bind() { return { run: async () => { throw new Error('simulated DB failure') } } } } } }
+  const token = await createToken({ username, role: 'admin' }, key)
+  const response = await adminApp().request('/api/admin/registrations/fake-id', {
+    method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
+  }, env(key, db))
+  assert.equal(response.status, 500)
+})
+
 test('registration read database failure is not returned as auth success', async () => {
   const db = { prepare() { return { all: async () => { throw new Error('simulated DB failure') } } } }
   const token = await createToken({ username, role: 'admin' }, key)
