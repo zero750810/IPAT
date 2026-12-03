@@ -29,7 +29,7 @@
                 <div class="col-md-7">
                   <div class="card-body">
                     <h5>{{ member.name }} - {{ parseTags(member.tags).join('、') }}</h5>
-                    <p v-html="member.introduction"></p>
+                    <p v-html="safeHtml(member.introduction)"></p>
                     <div v-if="parseUrls(member.urls).length">
                       <a
                         v-for="(urlItem, index) in parseUrls(member.urls)"
@@ -58,6 +58,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useMembers } from '../composables/useApi'
 import type { Member } from '../types'
+import { parseUrls, safeHtml } from '../utils/content'
 import SectionTitle from '../components/SectionTitle.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
 
@@ -81,20 +82,6 @@ const positionPriority: Record<string, number> = {
 function parseTags(tags: string): string[] {
   try {
     return JSON.parse(tags)
-  } catch {
-    return []
-  }
-}
-
-function parseUrls(urls: string): { text: string; link: string }[] {
-  try {
-    const parsed: string[] = JSON.parse(urls)
-    return parsed
-      .map((item) => {
-        const [text, link] = item.split('|||')
-        return text && link ? { text, link } : null
-      })
-      .filter((item): item is { text: string; link: string } => item !== null)
   } catch {
     return []
   }

@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useAdmin } from '../../composables/useApi'
 import ImageUploadField from '../../components/ImageUploadField.vue'
 import type { PhotoAlbum } from '../../types'
+import { safeUrl } from '../../utils/content'
 
 const { getAll, create, update, remove } = useAdmin()
 
@@ -98,7 +99,7 @@ onMounted(fetchData)
           <tr v-for="item in filteredItems" :key="item.id">
             <td>{{ item.title }}</td>
             <td>
-              <a :href="item.url" target="_blank" class="text-truncate d-inline-block" style="max-width: 300px">
+              <a :href="safeUrl(item.url) ?? undefined" target="_blank" rel="noopener noreferrer" class="text-truncate d-inline-block" style="max-width: 300px">
                 {{ item.url }}
               </a>
             </td>

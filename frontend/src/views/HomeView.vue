@@ -61,7 +61,7 @@
             :key="album.id"
             class="col-md-4 mb-4"
           >
-            <a :href="album.url" target="_blank" rel="noopener noreferrer" class="text-decoration-none">
+            <a :href="safeUrl(album.url) ?? undefined" target="_blank" rel="noopener noreferrer" class="text-decoration-none">
               <div class="card h-100" role="button">
                 <img
                   v-if="album.image_url"
@@ -164,7 +164,7 @@
             <p class="text-muted">
               {{ formatDate(selectedNews.updated_at) }}
             </p>
-            <div v-html="selectedNews.content"></div>
+            <div v-html="safeHtml(selectedNews.content)"></div>
             <div v-if="parseUrls(selectedNews.urls).length" class="mt-3">
               <a
                 v-for="(urlItem, index) in parseUrls(selectedNews.urls)"
@@ -206,7 +206,7 @@
             <p><strong>費用：</strong>{{ selectedCourse.price }}</p>
             <p><strong>時間：</strong>{{ formatCourseTime(selectedCourse.start_date, selectedCourse.end_date) }}</p>
             <p><strong>人數：</strong>{{ selectedCourse.capacity }} 人</p>
-            <div v-if="selectedCourse.description" v-html="selectedCourse.description"></div>
+            <div v-if="selectedCourse.description" v-html="safeHtml(selectedCourse.description)"></div>
             <div v-if="parseUrls(selectedCourse.urls).length" class="mt-3">
               <a
                 v-for="(urlItem, index) in parseUrls(selectedCourse.urls)"
@@ -234,6 +234,7 @@ import SectionTitle from '../components/SectionTitle.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
 import type { News, Course } from '../types'
 import { formatCourseRange, isCourseEnded } from '../../../shared/course-time'
+import { parseUrls, safeHtml, safeUrl } from '../utils/content'
 
 const { news: newsList, loading: newsLoading, fetchNews } = useNews()
 const { courses: coursesList, loading: coursesLoading, fetchCourses } = useCourses()
@@ -268,21 +269,6 @@ function truncate(text: string, length: number): string {
 const formatCourseTime = formatCourseRange
 // 已開課的課程不給報名
 const canRegister = (course: Course) => !isCourseEnded(course.start_date)
-
-function parseUrls(urlsStr: string): Array<{ text: string; link: string }> {
-  if (!urlsStr) return []
-  try {
-    const arr = JSON.parse(urlsStr) as string[]
-    return arr
-      .map((item) => {
-        const [text, link] = item.split('|||')
-        return text && link ? { text, link } : null
-      })
-      .filter((item): item is { text: string; link: string } => item !== null)
-  } catch {
-    return []
-  }
-}
 
 function openNewsModal(item: News) {
   selectedNews.value = item

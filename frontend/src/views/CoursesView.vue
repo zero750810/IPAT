@@ -224,14 +224,15 @@
             </div>
             <img v-if="selectedCourse.image_url" :src="selectedCourse.image_url" class="img-fluid mb-3" :alt="selectedCourse.title" />
             <div v-if="selectedCourse.description" class="mb-3">
-              <div v-html="selectedCourse.description"></div>
+              <div v-html="safeHtml(selectedCourse.description)"></div>
             </div>
             <div v-if="parsedUrls.length > 0" class="mb-3">
               <a
                 v-for="(link, idx) in parsedUrls"
                 :key="idx"
-                :href="link.url"
+                :href="link.link"
                 target="_blank"
+                rel="noopener noreferrer"
                 class="btn btn-sm btn-outline-primary me-2 mb-2"
               >
                 {{ link.text }}
@@ -383,6 +384,7 @@ import { BANK, CONTACT_EMAIL } from '../../../shared/association'
 import { formatCourseRange, isCourseEnded } from '../../../shared/course-time'
 import { useRoute } from 'vue-router'
 import { useTurnstile } from '../composables/useTurnstile'
+import { parseUrls, safeHtml } from '../utils/content'
 
 const { courses, loading, fetchCourses } = useCourses()
 const route = useRoute()
@@ -423,21 +425,7 @@ const activeCourses = computed(() => {
   return [...list.filter((c) => !ended(c)), ...list.filter(ended)]
 })
 
-const parsedUrls = computed(() => {
-  if (!selectedCourse.value?.urls) return []
-  try {
-    const arr: string[] = JSON.parse(selectedCourse.value.urls)
-    return arr
-      .map((item) => {
-        const parts = item.split('|||')
-        if (parts.length === 2) return { text: parts[0], url: parts[1] }
-        return null
-      })
-      .filter((v): v is { text: string; url: string } => v !== null)
-  } catch {
-    return []
-  }
-})
+const parsedUrls = computed(() => parseUrls(selectedCourse.value?.urls))
 
 const calculatedFee = computed(() => {
   if (!selectedCourse.value) return 0

@@ -48,7 +48,7 @@
               {{ formatDate(selectedItem.updated_at) }}
             </p>
             <img v-if="selectedItem.image_url" :src="selectedItem.image_url" class="img-fluid mb-3" :alt="selectedItem.title" />
-            <div v-html="selectedItem.content"></div>
+            <div v-html="safeHtml(selectedItem.content)"></div>
             <div v-if="parseUrls(selectedItem.urls).length" class="mt-3">
               <a
                 v-for="(urlItem, index) in parseUrls(selectedItem.urls)"
@@ -75,6 +75,7 @@ import { useNews } from '../composables/useApi'
 import SectionTitle from '../components/SectionTitle.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
 import type { News } from '../types'
+import { parseUrls, safeHtml } from '../utils/content'
 
 const { news: newsList, loading, fetchNews } = useNews()
 const selectedItem = ref<News | null>(null)
@@ -91,21 +92,6 @@ function formatDate(dateString: string): string {
 function truncate(text: string, length: number): string {
   const stripped = text.replace(/<[^>]*>/g, '')
   return stripped.length > length ? stripped.slice(0, length) + '...' : stripped
-}
-
-function parseUrls(urlsStr: string): Array<{ text: string; link: string }> {
-  if (!urlsStr) return []
-  try {
-    const arr = JSON.parse(urlsStr) as string[]
-    return arr
-      .map((item) => {
-        const [text, link] = item.split('|||')
-        return text && link ? { text, link } : null
-      })
-      .filter((item): item is { text: string; link: string } => item !== null)
-  } catch {
-    return []
-  }
 }
 
 function openModal(item: News) {
