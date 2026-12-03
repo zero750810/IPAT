@@ -1,6 +1,6 @@
 // 管理員密碼雜湊：WebCrypto PBKDF2（SHA-256）。
 // 格式：pbkdf2-sha256$<迭代次數>$<salt base64>$<hash base64>
-// 登入驗證與 `npm run hash-password` 共用這一份。
+// 登入驗證與 `npm run admin:set-password` 共用這一份。
 const PREFIX = 'pbkdf2-sha256'
 // Workers 的 WebCrypto 單次 PBKDF2 迭代上限為 100000
 export const PBKDF2_ITERATIONS = 100_000

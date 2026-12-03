@@ -16,6 +16,9 @@ export function createDb(): { db: D1Database; raw: DatabaseSync } {
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
     raw.exec(readFileSync(join(dir, file), 'utf8'))
   }
+  // 預設有一個後台帳號（登入名 = username），token 驗證才查得到；密碼雜湊是佔位，不能登入
+  raw.exec(`INSERT INTO admins (email, password_hash, hash_type, created_at)
+    VALUES ('${username}', 'pbkdf2-sha256$placeholder', 'pbkdf2', '2026-01-01T00:00:00.000Z')`)
   const db = {
     prepare(sql: string) {
       const make = (args: unknown[]) => ({
@@ -47,7 +50,7 @@ export function createBucket() {
 export function adminApp(bindings: Partial<Env['Bindings']>) {
   const app = new Hono<Env>()
   app.route('/api/admin', adminRoutes)
-  const env = { ADMIN_USERNAME: username, JWT_SECRET: jwtSecret, ...bindings } as Env['Bindings']
+  const env = { JWT_SECRET: jwtSecret, ...bindings } as Env['Bindings']
   return {
     request: (path: string, init?: RequestInit) => app.request(path, init, env),
   }

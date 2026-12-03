@@ -33,12 +33,12 @@ const handleLogin = async () => {
         <div v-if="error" class="alert alert-danger">{{ error }}</div>
         <form @submit.prevent="handleLogin">
           <div class="mb-3">
-            <label class="form-label">帳號</label>
-            <input v-model="username" type="text" class="form-control" required />
+            <label class="form-label">Email</label>
+            <input v-model="username" type="text" class="form-control" autocomplete="username" required />
           </div>
           <div class="mb-3">
             <label class="form-label">密碼</label>
-            <input v-model="password" type="password" class="form-control" required />
+            <input v-model="password" type="password" class="form-control" autocomplete="current-password" required />
           </div>
           <button type="submit" class="btn btn-primary w-100" :disabled="loading">
             {{ loading ? '登入中...' : '登入' }}

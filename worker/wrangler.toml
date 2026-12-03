@@ -1,6 +1,8 @@
 name = "ipat-api"
 main = "src/index.ts"
 compatibility_date = "2024-12-01"
+# 舊站 Firebase scrypt 驗證用 node:crypto
+compatibility_flags = ["nodejs_compat"]
 
 # 正式網址（ZER-1674）：Cloudflare 代管 ipat.org.tw，部署時自動建立 DNS 與憑證
 routes = [
@@ -27,6 +29,8 @@ binding = "IMAGES"
 bucket_name = "ipat-images"
 
 [vars]
-ADMIN_USERNAME = "admin"
-# 機密不放這裡：ADMIN_PASSWORD_HASH、JWT_SECRET
+# 舊站 Firebase 密碼雜湊參數（非機密）。機密不放這裡：
+# JWT_SECRET、FIREBASE_SCRYPT_SIGNER_KEY、FIREBASE_SCRYPT_SALT_SEPARATOR
 # 本機放 worker/.dev.vars（見 .dev.vars.example），正式環境用 wrangler secret put。
+FIREBASE_SCRYPT_ROUNDS = "8"
+FIREBASE_SCRYPT_MEM_COST = "14"

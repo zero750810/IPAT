@@ -12,8 +12,11 @@ export type Env = {
     DB: D1Database
     IMAGES: R2Bucket
     JWT_SECRET: string
-    ADMIN_USERNAME: string
-    ADMIN_PASSWORD_HASH: string
+    // 舊站 Firebase 密碼雜湊參數：signerKey、saltSeparator 為機密（wrangler secret）
+    FIREBASE_SCRYPT_SIGNER_KEY?: string
+    FIREBASE_SCRYPT_SALT_SEPARATOR?: string
+    FIREBASE_SCRYPT_ROUNDS?: string
+    FIREBASE_SCRYPT_MEM_COST?: string
   }
 }
 

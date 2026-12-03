@@ -10,9 +10,14 @@ export async function authMiddleware(c: Context<Env>, next: Next) {
   const token = authHeader.slice(7)
   try {
     const payload = await verifyToken(token, c.env.JWT_SECRET)
-    if (payload.role !== 'admin' || payload.username !== c.env.ADMIN_USERNAME) {
+    if (payload.role !== 'admin') {
       return c.json({ error: '無後台存取權限' }, 403)
     }
+    // 帳號已從管理員表刪除＝權限被撤銷
+    const row = typeof payload.username === 'string'
+      ? await c.env.DB.prepare('SELECT 1 AS ok FROM admins WHERE email = ?').bind(payload.username).first()
+      : null
+    if (!row) return c.json({ error: 'Token 無效或已過期' }, 401)
     c.set('user' as never, payload)
     await next()
   } catch {

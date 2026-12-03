@@ -25,6 +25,11 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   }
 
   const res = await fetch(path, { ...options, headers })
+  if (res.status === 401 && path.startsWith('/api/admin/') && path !== '/api/admin/login') {
+    // token 失效或帳號已被刪除：清掉登入狀態，回登入頁
+    localStorage.removeItem('admin_token')
+    window.location.assign('/admin/login')
+  }
   if (!res.ok) {
     const error = await res.json().catch(() => ({ error: '請求失敗' })) as {
       error?: string

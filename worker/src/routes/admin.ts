@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import type { Env } from '../index'
 import { acceptedCountSql } from '../lib/capacity'
 import { authMiddleware, createToken } from '../middleware/auth'
-import { MalformedHashError, verifyPassword } from '../lib/password'
+import { authenticateAdmin } from '../lib/admin-auth'
 import { isEndBeforeStart } from '../../../shared/course-time'
 
 export const adminRoutes = new Hono<Env>()
@@ -15,27 +15,18 @@ function encodeList(value: string[] | string | undefined): string {
 
 // 登入
 adminRoutes.post('/login', async (c) => {
-  const { username, password } = await c.req.json<{ username: string; password: string }>()
+  const body = await c.req.json<{ username?: string; password?: string }>().catch(() => ({}) as { username?: string; password?: string })
 
-  if (username !== c.env.ADMIN_USERNAME) {
-    return c.json({ error: '帳號或密碼錯誤' }, 401)
-  }
-
-  let passwordOk = false
-  try {
-    passwordOk = await verifyPassword(password, c.env.ADMIN_PASSWORD_HASH)
-  } catch (e) {
-    if (e instanceof MalformedHashError) return c.json({ error: '後台密碼尚未安全設定' }, 503)
-    throw e
-  }
-  if (!passwordOk) {
+  const result = await authenticateAdmin(c.env, body.username, body.password)
+  if (!result.ok) {
+    if (result.reason === 'misconfigured') return c.json({ error: '後台密碼尚未安全設定' }, 503)
     return c.json({ error: '帳號或密碼錯誤' }, 401)
   }
 
   if (!c.env.JWT_SECRET || c.env.JWT_SECRET === 'change-me-in-production' || c.env.JWT_SECRET.trim().length < 32) {
     return c.json({ error: '後台金鑰尚未安全設定' }, 503)
   }
-  const token = await createToken({ username, role: 'admin' }, c.env.JWT_SECRET)
+  const token = await createToken({ username: result.loginName, role: 'admin' }, c.env.JWT_SECRET)
   return c.json({ token })
 })
 

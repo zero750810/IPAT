@@ -24,7 +24,7 @@ function setup() {
   raw.exec(`INSERT INTO courses (id, title, price) VALUES ('c1', '課程一', 0)`)
   raw.exec(`INSERT INTO registrations (id, course_id, name, email, phone, participants, total_fee)
     VALUES ('r1', 'c1', '機密姓名', 'secret@example.test', '0911222333', 1, 0)`)
-  const env = { DB: db, IMAGES: bucket, ADMIN_USERNAME: username, JWT_SECRET: jwtSecret, ADMIN_PASSWORD_HASH: '' }
+  const env = { DB: db, IMAGES: bucket, JWT_SECRET: jwtSecret }
   return {
     raw,
     request: (path: string, init?: RequestInit) => app.request(path, init, env),
@@ -67,7 +67,9 @@ test('偽造、竄改、過期、錯角色的 token 都被擋', async () => {
     '過期': token({ alg: 'HS256', typ: 'JWT' }, { ...good, exp: Date.now() - 1000 }),
     '沒有 exp': token({ alg: 'HS256', typ: 'JWT' }, { username, role: 'admin' }),
     '角色不是 admin': token({ alg: 'HS256', typ: 'JWT' }, { ...good, role: 'user' }),
-    '帳號不同': token({ alg: 'HS256', typ: 'JWT' }, { ...good, username: 'admin2' }),
+    '帳號不同（表中沒有）': token({ alg: 'HS256', typ: 'JWT' }, { ...good, username: 'admin2' }),
+    '沒有登入名': token({ alg: 'HS256', typ: 'JWT' }, { role: 'admin', exp: future }),
+    '登入名不是字串': token({ alg: 'HS256', typ: 'JWT' }, { ...good, username: 1 }),
     '空字串': '',
     '亂碼': 'abc.def.ghi',
   }
@@ -81,6 +83,27 @@ test('偽造、竄改、過期、錯角色的 token 都被擋', async () => {
   const basic = await request('/api/admin/registrations', { headers: { Authorization: `Basic ${Buffer.from('admin:x').toString('base64')}` } })
   assert.equal(basic.status, 401)
   assert.equal((raw.prepare('SELECT COUNT(*) n FROM registrations').get() as { n: number }).n, 1, '報名資料不可被刪')
+})
+
+test('token 的登入名已從管理員表刪除 → 401 且不洩漏資料', async () => {
+  const { request, raw } = setup()
+  const headers = await adminHeaders()
+  assert.equal((await request('/api/admin/registrations', { headers })).status, 200)
+  raw.exec(`DELETE FROM admins WHERE email = '${username}'`)
+  for (const [method, path] of [['GET', '/api/admin/registrations'], ['DELETE', '/api/admin/registrations/r1']]) {
+    const res = await request(path, { method, headers })
+    assert.equal(res.status, 401, `${method} ${path}`)
+    assert.ok(!leaks(await res.text()))
+  }
+  assert.equal((raw.prepare('SELECT COUNT(*) n FROM registrations').get() as { n: number }).n, 1)
+})
+
+test('token 的登入名從未在管理員表中 → 401', async () => {
+  const { request } = setup()
+  const t = token({ alg: 'HS256', typ: 'JWT' }, { username: 'never-existed', role: 'admin', exp: future })
+  const res = await request('/api/admin/registrations', { headers: { Authorization: `Bearer ${t}` } })
+  assert.equal(res.status, 401)
+  assert.ok(!leaks(await res.text()))
 })
 
 test('正確 token 才拿得到名單（確認上面不是因為路徑寫錯才被擋）', async () => {

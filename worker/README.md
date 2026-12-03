@@ -2,19 +2,20 @@
 
 前端（`../frontend`，Vue 3 + Vite）與 API（Hono + D1 + R2）是同一個 Worker：頁面由 Workers static assets 提供，`/api/*` 與 `/images/*` 先進 Worker 程式。同一個網址，不需要 CORS。
 
-## 機密
+## 後台帳號與機密
 
-後台登入需要兩個機密，都不放在 `wrangler.toml`：
+後台是個人帳號（Email＋密碼），存在 D1 的 `admins` 表；刪掉一列就撤銷該人權限，不需要換金鑰。機密都不放在 `wrangler.toml`：
 
 | 名稱 | 說明 |
 |---|---|
-| `ADMIN_PASSWORD_HASH` | 管理員密碼的 PBKDF2 雜湊 |
 | `JWT_SECRET` | 簽 token 的金鑰，至少 32 字元隨機值，不得用舊的 `change-me-in-production` |
+| `FIREBASE_SCRYPT_SIGNER_KEY`、`FIREBASE_SCRYPT_SALT_SEPARATOR` | 舊站 Firebase 密碼雜湊參數（機密）；`rounds`、`memCost` 非機密，在 `wrangler.toml` 的 `[vars]` |
 
 - 本機：複製 `.dev.vars.example` 為 `.dev.vars`（已在 `.gitignore`）並填值。
-- 產生密碼雜湊：`npm run hash-password -- '<密碼>'`，把輸出整行貼到 `ADMIN_PASSWORD_HASH=` 後面。
-- 正式環境：`npx wrangler secret put ADMIN_PASSWORD_HASH`、`npx wrangler secret put JWT_SECRET`（上線另卡處理）。
-- 未設定或格式不對時，後台登入回 503；公開內容與課程報名仍可使用。換新的 `JWT_SECRET` 會讓舊 token 失效。
+- 正式環境：`npx wrangler secret put <名稱>`（上線另卡處理）。換新的 `JWT_SECRET` 會讓舊 token 失效。
+- 新增帳號或忘記密碼：`npm run admin:set-password -- --email <登入名> --local`（或 `--remote`），密碼從 stdin 輸入；帳號存在就覆寫，不存在就新增。
+- 匯入舊站帳號：`npm run admin:import-firebase -- --file <Firebase 帳號 JSON> --local|--remote`。帳號檔含雜湊，放在 repo 外；已存在的帳號不覆寫。舊站帳號首次登入成功後，雜湊自動改存新站格式。
+- 舊站雜湊登入需要 `nodejs_compat`（已在 `wrangler.toml`）與上述兩個機密；缺少時只有舊站雜湊的帳號登入回 503。
 
 ## 本機啟動
 

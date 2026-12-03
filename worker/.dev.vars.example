@@ -1,9 +1,10 @@
 # 複製成 worker/.dev.vars（已列入 .gitignore，不會進 git）後填值。
 # 正式環境不用這個檔，改用 `npx wrangler secret put <名稱>`（ZER-1674）。
 
-# 管理員密碼雜湊。產生方式：cd worker && npm run hash-password -- '<你的密碼>'
-# 輸出整行貼在等號後面。格式 pbkdf2-sha256$迭代次數$salt$hash，不需加引號。
-ADMIN_PASSWORD_HASH=
-
 # 簽發登入 token 的金鑰，至少 32 字元隨機值。產生方式：openssl rand -base64 48
 JWT_SECRET=
+
+# 舊站 Firebase 密碼雜湊參數（機密；只有要讓舊站帳號用原密碼登入時才需要）。
+# 取自 Firebase 後台 Authentication > Users >「Password Hash Parameters」，base64 原樣貼上。
+FIREBASE_SCRYPT_SIGNER_KEY=
+FIREBASE_SCRYPT_SALT_SEPARATOR=

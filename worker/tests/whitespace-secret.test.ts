@@ -5,6 +5,7 @@ import { authMiddleware, createToken } from '../src/middleware/auth'
 import { adminRoutes } from '../src/routes/admin'
 import { hashPassword } from '../src/lib/password'
 import type { Env } from '../src/index'
+import { createDb } from './helpers'
 
 const username = 'local-test-admin'
 const password = 'local-test-password'
@@ -12,7 +13,7 @@ const validSecret = 'local-only-jwt-key-0123456789-abcdef'
 const whitespaceSecrets = [' '.repeat(32), '\t'.repeat(32), ' \t\n'.repeat(12)]
 
 function env(secret: string): Env['Bindings'] {
-  return { JWT_SECRET: secret, ADMIN_USERNAME: username } as Env['Bindings']
+  return { JWT_SECRET: secret, DB: createDb().db } as Env['Bindings']
 }
 
 async function signedToken(secret: string, headerValue: Record<string, unknown> = { alg: 'HS256', typ: 'JWT' },
@@ -47,13 +48,15 @@ test('verification rejects tokens signed with whitespace-only secrets', async ()
 
 test('login reports unavailable for a whitespace-only secret', async () => {
   const passwordHash = await hashPassword(password)
+  const { db, raw } = createDb()
+  raw.exec(`UPDATE admins SET password_hash = '${passwordHash}'`)
   const app = new Hono<Env>()
   app.route('/api/admin', adminRoutes)
   for (const secret of whitespaceSecrets) {
     const response = await app.request('/api/admin/login', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
-    }, { ...env(secret), ADMIN_PASSWORD_HASH: passwordHash })
+    }, { ...env(secret), DB: db })
     assert.equal(response.status, 503)
   }
 })
