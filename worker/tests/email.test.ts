@@ -187,7 +187,7 @@ test('後台「寄提醒信」API 與排程進入點走同一份邏輯', async (
   s.reg('b', 'k', '乙', 'b@example.test', 1)
   const mod = (await import('../src/index')).default
   const pending: Promise<unknown>[] = []
-  await mod.scheduled({} as never, s.env, { waitUntil: (p: Promise<unknown>) => { pending.push(p) } } as never)
+  await mod.scheduled({ scheduledTime: Date.now(), cron: '0 1 * * *' } as never, s.env, { waitUntil: (p: Promise<unknown>) => { pending.push(p) } } as never)
   await Promise.all(pending)
   assert.equal(s.sent.length, 2)
   assert.equal(s.sent[1].to, 'b@example.test')

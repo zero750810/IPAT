@@ -15,6 +15,7 @@
     "migrate:import": "tsx scripts/migrate/import.ts"
   },
   "dependencies": {
+    "@sentry/cloudflare": "^11.23.0",
     "hono": "^4.13.23"
   },
   "devDependencies": {

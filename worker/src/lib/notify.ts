@@ -1,4 +1,5 @@
 import type { Context } from 'hono'
+import * as Sentry from '@sentry/cloudflare'
 import { taipeiDateKey, parseCourseTime } from '../../../shared/course-time'
 import { waitlistPositionSql } from './capacity'
 import { renderConfirmation, renderReminder, sendMail, type CourseInfo } from './mail'
@@ -31,6 +32,7 @@ export async function sendConfirmation(env: MailEnv, registrationId: string): Pr
     return { ok: true }
   } catch (e) {
     console.error('確認信寄出失敗', registrationId, e)
+    Sentry.captureException(e)
     return { ok: false, reason: 'send_failed' }
   }
 }
@@ -78,6 +80,7 @@ export async function sendDueReminders(env: MailEnv, now: number = Date.now()): 
       summary.sent++
     } catch (e) {
       console.error('提醒信寄出失敗', rows[0].course_id, e)
+      Sentry.captureException(e)
       await release().catch((err) => console.error('還原提醒信認領失敗', err))
       summary.failed++
     }

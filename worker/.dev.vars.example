@@ -13,3 +13,11 @@ FIREBASE_SCRYPT_SALT_SEPARATOR=
 # 正式環境的金鑰用 wrangler secret put TURNSTILE_SECRET，網域在 wrangler.toml [vars]。
 TURNSTILE_SECRET=1x0000000000000000000000000000000AA
 TURNSTILE_HOSTNAMES=example.com
+
+# 監控（ZER-1692）。wrangler.toml [vars] 的 ENVIRONMENT 是 production，本機要用這行蓋掉，
+# 否則本機錯誤會送進正式 Bugsink。
+ENVIRONMENT=development
+# 正式環境：SENTRY_DSN 在 wrangler.toml [vars]；
+# KUMA_PUSH_TOKEN（每日排程心跳）與 MONITOR_TEST_KEY（POST /api/_monitor-test 的測試金鑰）用 wrangler secret put，本機不需要。
+# KUMA_PUSH_TOKEN=
+# MONITOR_TEST_KEY=

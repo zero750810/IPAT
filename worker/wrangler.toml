@@ -42,6 +42,21 @@ namespace_id = "1001"
   limit = 5
   period = 60
 
+# 後台登入限次（ZER-1694）：同一個 IP 每 60 秒最多登入 5 次，超過回 429
+[[ratelimits]]
+name = "LOGIN_LIMITER"
+namespace_id = "1002"
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
+# 錯誤監控 release 用的版本 ID（ZER-1692）
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
+[observability]
+enabled = true
+
 # 每天 UTC 01:00 = 台灣 09:00 寄開課前提醒信
 [triggers]
 crons = ["0 1 * * *"]
@@ -54,3 +69,7 @@ FIREBASE_SCRYPT_ROUNDS = "8"
 FIREBASE_SCRYPT_MEM_COST = "14"
 # Turnstile 真人驗證允許的網域（ZER-1688）；金鑰 TURNSTILE_SECRET 是 wrangler secret
 TURNSTILE_HOSTNAMES = "ipat.org.tw,www.ipat.org.tw"
+# 錯誤監控（ZER-1692）：Sentry SDK 直送自架 Bugsink。DSN 本來就會出現在前端，不是機密；
+# Bugsink 專案建好後填進來（空字串＝不送）。KUMA_PUSH_TOKEN、MONITOR_TEST_KEY 是 wrangler secret。
+SENTRY_DSN = ""
+ENVIRONMENT = "production"
