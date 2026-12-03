@@ -28,6 +28,16 @@ migrations_dir = "migrations"
 binding = "IMAGES"
 bucket_name = "ipat-images"
 
+# 寄信（ZER-1675）：Cloudflare Email Sending，寄件網域 ipat.org.tw 已開通。
+# 本機 wrangler dev 只模擬、不真寄（不要加 remote = true）。
+[[send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["noreply@ipat.org.tw"]
+
+# 每天 UTC 01:00 = 台灣 09:00 寄開課前提醒信
+[triggers]
+crons = ["0 1 * * *"]
+
 [vars]
 # 舊站 Firebase 密碼雜湊參數（非機密）。機密不放這裡：
 # JWT_SECRET、FIREBASE_SCRYPT_SIGNER_KEY、FIREBASE_SCRYPT_SALT_SEPARATOR

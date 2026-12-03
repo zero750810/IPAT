@@ -375,7 +375,7 @@ import { ApiError, useCourses, submitRegistration } from '../composables/useApi'
 import SectionTitle from '../components/SectionTitle.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
 import type { Course } from '../types'
-import { BANK, CONTACT_EMAIL } from '../constants/bank'
+import { BANK, CONTACT_EMAIL } from '../../../shared/association'
 import { isCourseEnded, parseCourseTime, taipeiParts } from '../../../shared/course-time'
 
 const { courses, loading, fetchCourses } = useCourses()

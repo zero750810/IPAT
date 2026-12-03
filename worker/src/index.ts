@@ -6,11 +6,13 @@ import { photoAlbumsRoutes } from './routes/photo-albums'
 import { registrationsRoutes } from './routes/registrations'
 import { adminRoutes } from './routes/admin'
 import { imagesRoutes } from './routes/images'
+import { sendDueReminders } from './lib/notify'
 
 export type Env = {
   Bindings: {
     DB: D1Database
     IMAGES: R2Bucket
+    EMAIL: SendEmail
     JWT_SECRET: string
     // 舊站 Firebase 密碼雜湊參數：signerKey、saltSeparator 為機密（wrangler secret）
     FIREBASE_SCRYPT_SIGNER_KEY?: string
@@ -20,7 +22,7 @@ export type Env = {
   }
 }
 
-const app = new Hono<Env>()
+export const app = new Hono<Env>()
 
 // Public API
 app.route('/api/news', newsRoutes)
@@ -38,4 +40,13 @@ app.route('/api/admin', adminRoutes)
 // Health check
 app.get('/api/health', (c) => c.json({ status: 'ok' }))
 
-export default app
+// 每天 UTC 01:00（台灣 09:00）由 Cron Trigger 呼叫，與後台「寄提醒信」按鈕是同一份邏輯
+async function scheduled(_controller: ScheduledController, env: Env['Bindings'], ctx: ExecutionContext) {
+  ctx.waitUntil(
+    sendDueReminders(env)
+      .then((r) => console.log('提醒信排程完成', JSON.stringify(r)))
+      .catch((e) => console.error('提醒信排程失敗', e)),
+  )
+}
+
+export default { fetch: app.fetch, scheduled }

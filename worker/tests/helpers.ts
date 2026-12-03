@@ -21,8 +21,12 @@ export function createDb(): { db: D1Database; raw: DatabaseSync } {
     VALUES ('${username}', 'pbkdf2-sha256$placeholder', 'pbkdf2', '2026-01-01T00:00:00.000Z')`)
   const db = {
     prepare(sql: string) {
-      const make = (args: unknown[]) => ({
+      const make = (args: unknown[]): any => ({
         bind: (...next: unknown[]) => make(next),
+        runSync: () => {
+          const r = raw.prepare(sql).run(...(args as never[]))
+          return { meta: { changes: Number(r.changes) } }
+        },
         first: async () => (raw.prepare(sql).get(...(args as never[])) as unknown) ?? null,
         all: async () => ({ results: raw.prepare(sql).all(...(args as never[])) }),
         run: async () => {
@@ -31,6 +35,18 @@ export function createDb(): { db: D1Database; raw: DatabaseSync } {
         },
       })
       return make([])
+    },
+    // D1 batch 是單一交易：全部成功或全部還原
+    async batch(stmts: Array<{ runSync: () => { meta: { changes: number } } }>) {
+      raw.exec('BEGIN')
+      try {
+        const out = stmts.map((s) => s.runSync())
+        raw.exec('COMMIT')
+        return out
+      } catch (e) {
+        raw.exec('ROLLBACK')
+        throw e
+      }
     },
   }
   return { db: db as unknown as D1Database, raw }
@@ -59,4 +75,21 @@ export function adminApp(bindings: Partial<Env['Bindings']>) {
 export async function adminHeaders(extra: Record<string, string> = {}) {
   const token = await createToken({ username, role: 'admin' }, jwtSecret)
   return { Authorization: `Bearer ${token}`, ...extra }
+}
+
+// 假的 EMAIL binding：記錄寄出內容；fail 設為 true 時模擬寄信服務設錯
+export type SentMail = {
+  from: { email: string; name: string }; to: string; replyTo: string; subject: string; text: string; html: string
+}
+export function createMailer() {
+  const sent: SentMail[] = []
+  const state = { fail: false }
+  const EMAIL = {
+    async send(m: SentMail) {
+      if (state.fail) throw Object.assign(new Error('sender domain not available'), { code: 'E_SENDER_DOMAIN_NOT_AVAILABLE' })
+      sent.push(m)
+      return { messageId: `m${sent.length}` }
+    },
+  } as unknown as SendEmail
+  return { EMAIL, sent, state }
 }

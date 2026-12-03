@@ -33,3 +33,9 @@ export function taipeiParts(ms: number) {
     hh: String(d.getUTCHours()).padStart(2, '0'), mm: String(d.getUTCMinutes()).padStart(2, '0'),
   }
 }
+
+// 台灣日期 YYYY-MM-DD（字串可直接比大小）。「幾天後」「同一天」一律用這個算。
+export function taipeiDateKey(ms: number): string {
+  const p = taipeiParts(ms)
+  return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`
+}

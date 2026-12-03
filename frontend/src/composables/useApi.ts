@@ -165,6 +165,12 @@ export function useAdmin() {
       body: JSON.stringify(status),
     })
 
+  const resendConfirmation = (id: string) =>
+    request<{ message: string }>(`/api/admin/registrations/${id}/resend-confirmation`, { method: 'POST' })
+
+  const sendReminders = () =>
+    request<{ sent: number; failed: number; skipped: number }>('/api/admin/reminders/send', { method: 'POST' })
+
   const create = <T>(resource: string, data: Partial<T>) =>
     request<{ id: string }>(`/api/admin/${resource}`, {
       method: 'POST',
@@ -182,5 +188,5 @@ export function useAdmin() {
       method: 'DELETE',
     })
 
-  return { loading, login, logout, isLoggedIn, getStats, getAll, uploadImage, setRegistrationStatus, create, update, remove }
+  return { loading, login, logout, isLoggedIn, getStats, getAll, uploadImage, setRegistrationStatus, resendConfirmation, sendReminders, create, update, remove }
 }

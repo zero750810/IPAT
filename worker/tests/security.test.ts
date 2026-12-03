@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
-import app from '../src/index'
+import { app } from '../src/index'
 import { adminHeaders, createBucket, createDb, jwtSecret, username } from './helpers'
 
 const ADMIN_ROUTES: Array<[string, string]> = [
@@ -11,7 +11,8 @@ const ADMIN_ROUTES: Array<[string, string]> = [
   ['GET', '/api/admin/members'], ['POST', '/api/admin/members'], ['PUT', '/api/admin/members/x'], ['DELETE', '/api/admin/members/x'],
   ['GET', '/api/admin/photo-albums'], ['POST', '/api/admin/photo-albums'], ['PUT', '/api/admin/photo-albums/x'], ['DELETE', '/api/admin/photo-albums/x'],
   ['GET', '/api/admin/registrations'], ['GET', '/api/admin/registrations?course_id=c1'],
-  ['PUT', '/api/admin/registrations/r1/status'], ['DELETE', '/api/admin/registrations/r1'],
+  ['PUT', '/api/admin/registrations/r1/status'],
+  ['POST', '/api/admin/registrations/r1/resend-confirmation'], ['POST', '/api/admin/reminders/send'], ['DELETE', '/api/admin/registrations/r1'],
   ['POST', '/api/admin/upload/news'], ['GET', '/api/admin/stats'],
   // 大小寫、重複斜線、結尾斜線等變形也不能繞過
   ['GET', '/api/admin/registrations/'], ['GET', '/api/admin//registrations'], ['GET', '/API/ADMIN/REGISTRATIONS'],

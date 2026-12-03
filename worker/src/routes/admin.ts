@@ -3,6 +3,7 @@ import type { Env } from '../index'
 import { acceptedCountSql } from '../lib/capacity'
 import { authMiddleware, createToken } from '../middleware/auth'
 import { authenticateAdmin } from '../lib/admin-auth'
+import { sendConfirmation, sendDueReminders } from '../lib/notify'
 import { isEndBeforeStart } from '../../../shared/course-time'
 
 export const adminRoutes = new Hono<Env>()
@@ -322,6 +323,20 @@ adminRoutes.delete('/registrations/:id', async (c) => {
   const id = c.req.param('id')
   await c.env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(id).run()
   return c.json({ message: '刪除成功' })
+})
+
+// 重寄確認信：不論寄過沒都再寄一次
+adminRoutes.post('/registrations/:id/resend-confirmation', async (c) => {
+  const result = await sendConfirmation(c.env, c.req.param('id'))
+  if (result.ok) return c.json({ message: '已寄出' })
+  if (result.reason === 'not_found') return c.json({ error: '找不到此報名' }, 404)
+  if (result.reason === 'no_email') return c.json({ error: '這筆報名沒有填 Email' }, 400)
+  return c.json({ error: '寄信失敗，請稍後再試' }, 502)
+})
+
+// 寄提醒信：與每日排程同一份邏輯，已寄過的不會再寄
+adminRoutes.post('/reminders/send', async (c) => {
+  return c.json(await sendDueReminders(c.env))
 })
 
 // ===== 圖片上傳 (R2) =====

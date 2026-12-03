@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { Env } from '../index'
 import { acceptedCountSql } from '../lib/capacity'
+import { afterResponse, sendConfirmation } from '../lib/notify'
 import { isCourseEnded } from '../../../shared/course-time'
 
 export const registrationsRoutes = new Hono<Env>()
@@ -87,5 +88,7 @@ registrationsRoutes.post('/', async (c) => {
   const saved = await c.env.DB.prepare('SELECT status FROM registrations WHERE id = ?')
     .bind(id).first<{ status: string }>()
   const status = saved?.status === 'waitlisted' ? 'waitlisted' : 'accepted'
+  // 確認信在回應後寄；寄不出去不影響報名
+  await afterResponse(c, sendConfirmation(c.env, id))
   return c.json({ id, total_fee: totalFee, status, message: status === 'waitlisted' ? '已列入候補' : '報名成功' }, 201)
 })

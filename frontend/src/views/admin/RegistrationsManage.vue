@@ -3,7 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useAdmin } from '../../composables/useApi'
 import type { Course, Registration } from '../../types'
 
-const { getAll, remove, setRegistrationStatus } = useAdmin()
+const { getAll, remove, setRegistrationStatus, resendConfirmation, sendReminders } = useAdmin()
 
 const items = ref<Registration[]>([])
 const courses = ref<Course[]>([])
@@ -95,6 +95,34 @@ const toggleStatus = async (item: Registration) => {
   }
 }
 
+const sending = ref(false)
+const info = ref('')
+
+const resend = async (item: Registration) => {
+  info.value = ''
+  try {
+    await resendConfirmation(item.id)
+    info.value = `已重寄確認信給 ${item.email}`
+  } catch (e: any) {
+    alert('寄信失敗：' + (e.message || '未知錯誤'))
+  }
+}
+
+const sendDueReminders = async () => {
+  sending.value = true
+  info.value = ''
+  try {
+    const r = await sendReminders()
+    info.value = r.sent || r.failed || r.skipped
+      ? `已寄出 ${r.sent} 封提醒信` + (r.failed ? `，${r.failed} 封失敗` : '') + (r.skipped ? `，${r.skipped} 封略過` : '')
+      : '沒有需要寄的提醒信'
+  } catch (e: any) {
+    alert('寄信失敗：' + (e.message || '未知錯誤'))
+  } finally {
+    sending.value = false
+  }
+}
+
 const handleDelete = async (item: Registration) => {
   if (!confirm(`確定要刪除「${item.name}」的報名紀錄嗎？`)) return
   try {
@@ -117,6 +145,7 @@ onMounted(() => {
   <div>
     <div class="d-flex justify-content-between align-items-center mb-4">
       <h2>報名管理</h2>
+      <button class="btn btn-outline-primary" :disabled="sending" @click="sendDueReminders">寄提醒信</button>
     </div>
 
     <div class="row g-2 mb-3">
@@ -142,6 +171,7 @@ onMounted(() => {
       正取 {{ totals.acceptedCount }} 筆 {{ totals.acceptedPeople }} 人，候補 {{ totals.waitlistedCount }} 筆 {{ totals.waitlistedPeople }} 人，正取金額 NT$ {{ totals.fee }}
     </p>
     <p v-if="notice" class="text-danger" role="alert">{{ notice }}</p>
+    <p v-if="info" class="text-success" role="status">{{ info }}</p>
 
     <div v-if="loading" class="text-center py-5">
       <div class="spinner-border" role="status"></div>
@@ -164,7 +194,7 @@ onMounted(() => {
             <th>報名日期</th>
             <th>報到</th>
             <th>匯款</th>
-            <th style="width: 80px">操作</th>
+            <th>操作</th>
           </tr>
         </thead>
         <tbody>
@@ -202,6 +232,7 @@ onMounted(() => {
               <small v-if="saved === `${item.id}:paid`" class="text-success ms-1">已儲存</small>
             </td>
             <td>
+              <button class="btn btn-sm btn-outline-primary text-nowrap me-1" :disabled="!item.email" @click="resend(item)">重寄確認信</button>
               <button class="btn btn-sm btn-outline-danger" @click="handleDelete(item)">刪除</button>
             </td>
           </tr>
