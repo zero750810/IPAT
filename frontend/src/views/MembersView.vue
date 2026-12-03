@@ -11,7 +11,7 @@
         </p>
         <div v-else class="row mt-4">
           <div
-            v-for="member in sortedMembers"
+            v-for="member in members"
             :key="member.id"
             class="col-md-12 mb-4"
           >
@@ -55,9 +55,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useMembers } from '../composables/useApi'
-import type { Member } from '../types'
 import { parseUrls, safeHtml } from '../utils/content'
 import SectionTitle from '../components/SectionTitle.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
@@ -67,18 +66,6 @@ const FALLBACK_IMAGE = '/img/logo-150x150.jpeg'
 const loadError = ref('')
 const imageErrors = ref<Set<string>>(new Set())
 
-const positionPriority: Record<string, number> = {
-  '理事長': 1,
-  '副理事長': 2,
-  '秘書長': 3,
-  '顧問': 4,
-  '常務監事': 5,
-  '常務理事': 6,
-  '理事': 7,
-  '監事': 8,
-  '會員': 9,
-}
-
 function parseTags(tags: string): string[] {
   try {
     return JSON.parse(tags)
@@ -86,22 +73,6 @@ function parseTags(tags: string): string[] {
     return []
   }
 }
-
-function getMemberPriority(member: Member): number {
-  const tags = parseTags(member.tags)
-  let minPriority = 99
-  for (const tag of tags) {
-    const priority = positionPriority[tag]
-    if (priority !== undefined && priority < minPriority) {
-      minPriority = priority
-    }
-  }
-  return minPriority
-}
-
-const sortedMembers = computed(() => {
-  return [...members.value].sort((a, b) => getMemberPriority(a) - getMemberPriority(b))
-})
 
 function onImageError(id: string) {
   if (imageErrors.value.has(id)) return

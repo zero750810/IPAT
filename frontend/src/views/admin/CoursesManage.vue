@@ -1,13 +1,20 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useAdmin } from '../../composables/useApi'
+import { useAdmin, useCourses } from '../../composables/useApi'
 import ImageUploadField from '../../components/ImageUploadField.vue'
+import LinksField from '../../components/admin/LinksField.vue'
+import { linksError } from '../../utils/links'
 import { isEndBeforeStart } from '../../../../shared/course-time'
 import type { Course } from '../../types'
 
 const { getAll, create, update, remove } = useAdmin()
 
 const items = ref<Course[]>([])
+// 已報名人數只有公開課程 API 有（正取人數），依課程 id 對照
+const { courses: publicCourses, fetchCourses: fetchPublicCourses } = useCourses()
+const acceptedById = computed(() => new Map(publicCourses.value.map(c => [c.id, c.accepted_count ?? 0])))
+const formatStart = (d: string) => (d ? d.replace('T', ' ') : '-')
+const seats = (item: Course) => `${acceptedById.value.get(item.id) ?? 0} / ${item.capacity > 0 ? item.capacity : '不限'}`
 const search = ref('')
 const showModal = ref(false)
 const editingItem = ref<Partial<Course>>({})
@@ -26,6 +33,7 @@ const fetchData = async () => {
   loadError.value = ''
   try {
     items.value = await getAll<Course>('courses')
+    fetchPublicCourses().catch(() => { /* 讀不到就只顯示 0 */ })
   } catch (e: any) {
     loadError.value = '讀取失敗：' + (e.message || '未知錯誤')
   } finally {
@@ -39,6 +47,7 @@ const openCreate = () => {
     teacher: '',
     location: '',
     price: 0,
+    urls: '[]',
     start_date: '',
     end_date: '',
     capacity: 0,
@@ -55,6 +64,11 @@ const openEdit = (item: Course) => {
 }
 
 const handleSave = async () => {
+  const linkProblem = linksError(editingItem.value.urls)
+  if (linkProblem) {
+    alert(linkProblem)
+    return
+  }
   if (isEndBeforeStart(editingItem.value.start_date, editingItem.value.end_date)) {
     alert('結束時間不可早於開始時間')
     return
@@ -109,8 +123,10 @@ onMounted(fetchData)
           <tr>
             <th>標題</th>
             <th>講師</th>
+            <th>開課日期</th>
             <th>地點</th>
             <th>費用</th>
+            <th>已報名 / 名額</th>
             <th>狀態</th>
             <th style="width: 150px">操作</th>
           </tr>
@@ -119,8 +135,10 @@ onMounted(fetchData)
           <tr v-for="item in filteredItems" :key="item.id">
             <td>{{ item.title }}</td>
             <td>{{ item.teacher }}</td>
+            <td class="text-nowrap">{{ formatStart(item.start_date) }}</td>
             <td>{{ item.location }}</td>
             <td>{{ item.price }}</td>
+            <td>{{ seats(item) }}</td>
             <td>
               <span :class="['badge', item.active ? 'bg-success' : 'bg-secondary']">
                 {{ item.active ? '啟用' : '停用' }}
@@ -132,7 +150,7 @@ onMounted(fetchData)
             </td>
           </tr>
           <tr v-if="filteredItems.length === 0">
-            <td colspan="6" class="text-center text-muted py-4">尚無資料</td>
+            <td colspan="8" class="text-center text-muted py-4">尚無資料</td>
           </tr>
         </tbody>
       </table>
@@ -180,6 +198,9 @@ onMounted(fetchData)
                 <div class="col-12">
                   <label class="form-label">說明</label>
                   <textarea v-model="editingItem.description" class="form-control" rows="4"></textarea>
+                </div>
+                <div class="col-12">
+                  <LinksField v-model="editingItem.urls" />
                 </div>
                 <div class="col-md-9">
                   <ImageUploadField v-model="editingItem.image_url" category="course" label="圖片" />
