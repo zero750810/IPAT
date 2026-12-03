@@ -39,7 +39,7 @@ test('名額內正取，剩餘名額不夠整組則整組候補、不拆開', as
 
 test('名額 0（不限）一律正取', async () => {
   const s = setup(0)
-  assert.equal((await s.register('甲', 100)).body.status, 'accepted')
+  assert.equal((await s.register('甲', 50)).body.status, 'accepted') // 單次上限 50 人
 })
 
 test('名額只計正取人數，候補不占名額；課程列表回正取人數', async () => {

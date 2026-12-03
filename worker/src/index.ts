@@ -7,6 +7,7 @@ import { registrationsRoutes } from './routes/registrations'
 import { adminRoutes } from './routes/admin'
 import { imagesRoutes } from './routes/images'
 import { sendDueReminders } from './lib/notify'
+import { registrationGuard } from './middleware/registration-guard'
 
 export type Env = {
   Bindings: {
@@ -19,6 +20,10 @@ export type Env = {
     FIREBASE_SCRYPT_SALT_SEPARATOR?: string
     FIREBASE_SCRYPT_ROUNDS?: string
     FIREBASE_SCRYPT_MEM_COST?: string
+    // 公開報名防刷（ZER-1688）：Turnstile 金鑰（wrangler secret）、允許的網域（逗號分隔）、頻率限制
+    TURNSTILE_SECRET?: string
+    TURNSTILE_HOSTNAMES?: string
+    REGISTRATION_LIMITER?: RateLimit
   }
 }
 
@@ -29,6 +34,7 @@ app.route('/api/news', newsRoutes)
 app.route('/api/courses', coursesRoutes)
 app.route('/api/members', membersRoutes)
 app.route('/api/photo-albums', photoAlbumsRoutes)
+app.use('/api/registrations', registrationGuard)
 app.route('/api/registrations', registrationsRoutes)
 
 // Images (R2)

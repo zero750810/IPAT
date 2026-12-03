@@ -105,9 +105,10 @@ export async function submitRegistration(data: {
   phone?: string
   participants?: number
   expected_price: number
-}) {
+}, turnstileToken: string) {
   return request<{ id: string; total_fee: number; status: 'accepted' | 'waitlisted'; message: string }>('/api/registrations', {
     method: 'POST',
+    headers: { 'X-Turnstile-Token': turnstileToken },
     body: JSON.stringify(data),
   })
 }

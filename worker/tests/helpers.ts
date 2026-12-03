@@ -93,3 +93,21 @@ export function createMailer() {
   } as unknown as SendEmail
   return { EMAIL, sent, state }
 }
+
+// 公開報名前面有 Turnstile 真人驗證關卡（ZER-1688）。測試不連 Cloudflare：
+// 換掉全域 fetch，攔下 siteverify，回傳指定結果；其他網址照常。
+export const turnstileEnv = { TURNSTILE_SECRET: 'test-turnstile-secret', TURNSTILE_HOSTNAMES: 'ipat.test' }
+export const turnstileHeader = { 'X-Turnstile-Token': 'test-token' }
+export const siteverifyPass = { success: true, hostname: 'ipat.test', action: 'register' }
+
+export function stubSiteverify(reply: Record<string, unknown> | (() => Response | Promise<Response>) = siteverifyPass) {
+  const real = globalThis.fetch
+  const calls: URLSearchParams[] = []
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input)
+    if (!url.startsWith('https://challenges.cloudflare.com/turnstile/v0/siteverify')) return real(input, init)
+    calls.push(new URLSearchParams(String(init?.body ?? '')))
+    return typeof reply === 'function' ? reply() : Response.json(reply)
+  }) as typeof fetch
+  return { calls, restore: () => { globalThis.fetch = real } }
+}

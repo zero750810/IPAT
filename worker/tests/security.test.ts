@@ -3,7 +3,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { app } from '../src/index'
-import { adminHeaders, createBucket, createDb, jwtSecret, username } from './helpers'
+import { adminHeaders, createBucket, createDb, jwtSecret, stubSiteverify, turnstileEnv, turnstileHeader, username } from './helpers'
+
+stubSiteverify()
 
 const ADMIN_ROUTES: Array<[string, string]> = [
   ['GET', '/api/admin/news'], ['POST', '/api/admin/news'], ['PUT', '/api/admin/news/x'], ['DELETE', '/api/admin/news/x'],
@@ -25,7 +27,7 @@ function setup() {
   raw.exec(`INSERT INTO courses (id, title, price) VALUES ('c1', '課程一', 0)`)
   raw.exec(`INSERT INTO registrations (id, course_id, name, email, phone, participants, total_fee)
     VALUES ('r1', 'c1', '機密姓名', 'secret@example.test', '0911222333', 1, 0)`)
-  const env = { DB: db, IMAGES: bucket, JWT_SECRET: jwtSecret }
+  const env = { DB: db, IMAGES: bucket, JWT_SECRET: jwtSecret, ...turnstileEnv }
   return {
     raw,
     request: (path: string, init?: RequestInit) => app.request(path, init, env),
@@ -131,10 +133,12 @@ test('公開 API 與圖片路徑拿不到報名資料', async () => {
 test('報名表欄位的 SQL 注入字串只會被當成文字存', async () => {
   const { request, raw } = setup()
   const evil = "x'); DELETE FROM registrations; --"
+  // Email 不能有空白（ZER-1688 格式檢查），改用不含空白的注入字串
+  const evilEmail = "x');DELETE/**/FROM/**/registrations;--@example.test"
   const res = await request('/api/registrations', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ course_id: 'c1', name: evil, email: evil, phone: evil, expected_price: 0 }),
+    headers: { 'Content-Type': 'application/json', ...turnstileHeader },
+    body: JSON.stringify({ course_id: 'c1', name: evil, email: evilEmail, phone: '', expected_price: 0 }),
   })
   assert.ok(res.status === 201 || res.status === 409, `回 ${res.status}`)
   const n = (raw.prepare('SELECT COUNT(*) n FROM registrations').get() as { n: number }).n

@@ -309,6 +309,7 @@
                   v-model="form.name"
                   type="text"
                   class="form-control"
+                  maxlength="50"
                   required
                 />
               </div>
@@ -339,6 +340,7 @@
                   v-model.number="form.participants"
                   type="number"
                   min="1"
+                  max="50"
                   class="form-control"
                   @change="calculateFee"
                 />
@@ -353,12 +355,14 @@
                   readonly
                 />
               </div>
+              <div ref="turnstileEl" class="mb-3"></div>
+              <p v-if="turnstile.failed.value" class="text-danger small">真人驗證載入失敗，請重新整理頁面後再試。</p>
               <button
                 type="submit"
                 class="btn btn-primary w-100"
-                :disabled="submitting"
+                :disabled="submitting || !turnstile.token.value"
               >
-                {{ submitting ? '送出中...' : priceNotice ? '確認新價格並重新送出' : '送出報名' }}
+                {{ submitting ? '送出中...' : !turnstile.token.value ? '驗證中...' : priceNotice ? '確認新價格並重新送出' : '送出報名' }}
               </button>
             </form>
           </div>
@@ -370,7 +374,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { ApiError, useCourses, submitRegistration } from '../composables/useApi'
 import SectionTitle from '../components/SectionTitle.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
@@ -378,6 +382,7 @@ import type { Course } from '../types'
 import { BANK, CONTACT_EMAIL } from '../../../shared/association'
 import { formatCourseRange, isCourseEnded } from '../../../shared/course-time'
 import { useRoute } from 'vue-router'
+import { useTurnstile } from '../composables/useTurnstile'
 
 const { courses, loading, fetchCourses } = useCourses()
 const route = useRoute()
@@ -389,6 +394,19 @@ const priceNotice = ref('')
 const errorNotice = ref('')
 const loadError = ref('')
 const result = ref<{ status: 'accepted' | 'waitlisted'; total_fee: number; participants: number } | null>(null)
+const turnstileEl = ref<HTMLElement | null>(null)
+const turnstile = useTurnstile('register')
+
+// 報名表打開時掛上真人驗證；關掉或送出成功（表單消失）時拿掉
+watch(() => showRegModal.value && !result.value, async (visible) => {
+  if (visible) {
+    await nextTick()
+    turnstile.mount(turnstileEl.value)
+  } else {
+    turnstile.unmount()
+  }
+})
+onBeforeUnmount(() => turnstile.unmount())
 
 const form = reactive({
   name: '',
@@ -466,7 +484,7 @@ async function handleSubmit() {
       phone: form.phone,
       participants: form.participants,
       expected_price: selectedCourse.value.price,
-    })
+    }, turnstile.token.value)
     result.value = { status: res.status, total_fee: res.total_fee, participants: form.participants }
     load()
   } catch (error) {
@@ -479,6 +497,8 @@ async function handleSubmit() {
     }
   } finally {
     submitting.value = false
+    // 驗證碼只能用一次：沒成功（還要重送）就換一個新的
+    if (!result.value) turnstile.reset()
   }
 }
 

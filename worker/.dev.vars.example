@@ -8,3 +8,8 @@ JWT_SECRET=
 # 取自 Firebase 後台 Authentication > Users >「Password Hash Parameters」，base64 原樣貼上。
 FIREBASE_SCRYPT_SIGNER_KEY=
 FIREBASE_SCRYPT_SALT_SEPARATOR=
+
+# 公開報名真人驗證（ZER-1688）。本機用 Cloudflare 官方測試金鑰（一律通過，回傳網域是 example.com）；
+# 正式環境的金鑰用 wrangler secret put TURNSTILE_SECRET，網域在 wrangler.toml [vars]。
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+TURNSTILE_HOSTNAMES=example.com

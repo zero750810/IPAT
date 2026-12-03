@@ -6,6 +6,11 @@ import { isCourseEnded } from '../../../shared/course-time'
 
 export const registrationsRoutes = new Hono<Env>()
 
+// 報名內容格式（ZER-1688）。上限依 2026-12 正式資料：單筆最多 21 人、姓名最長 11 字。
+const MAX_PARTICIPANTS = 50
+const EMAIL_PATTERN = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/
+const PHONE_PATTERN = /^[0-9+()#\s-]{6,30}$/
+
 // 課程報名
 registrationsRoutes.post('/', async (c) => {
   const body = await c.req.json<{
@@ -29,6 +34,22 @@ registrationsRoutes.post('/', async (c) => {
   const participants = body.participants ?? 1
   if (!Number.isSafeInteger(participants) || participants < 1) {
     return c.json({ error: '報名人數必須為正整數' }, 400)
+  }
+  if (participants > MAX_PARTICIPANTS) {
+    return c.json({ error: `單次報名最多 ${MAX_PARTICIPANTS} 人，人數更多請直接聯絡協會` }, 400)
+  }
+
+  const name = body.name.trim()
+  const email = typeof body.email === 'string' ? body.email.trim() : ''
+  const phone = typeof body.phone === 'string' ? body.phone.trim() : ''
+  if (name.length > 50) {
+    return c.json({ error: '姓名最多 50 字' }, 400)
+  }
+  if (email && !EMAIL_PATTERN.test(email)) {
+    return c.json({ error: 'Email 格式不正確，請檢查後再送出' }, 400)
+  }
+  if (phone && !PHONE_PATTERN.test(phone)) {
+    return c.json({ error: '電話格式不正確，只能填數字、+、-、括號與空白' }, 400)
   }
 
   // 檢查課程是否存在且開放
@@ -61,15 +82,17 @@ registrationsRoutes.post('/', async (c) => {
   // 正取或候補在同一句 SQL 內決定並寫入：剩餘名額夠整組才正取，否則整組候補。
   const id = crypto.randomUUID()
   const result = await c.env.DB.prepare(`
-    INSERT INTO registrations (id, course_id, name, email, phone, participants, total_fee, status)
+    INSERT INTO registrations (id, course_id, name, email, phone, participants, total_fee, status, created_at)
     SELECT ?, c.id, ?, ?, ?, ?, c.price * ?,
       CASE WHEN c.capacity <= 0 OR ${acceptedCountSql('c')} + ? <= c.capacity
-        THEN 'accepted' ELSE 'waitlisted' END
+        THEN 'accepted' ELSE 'waitlisted' END,
+      ?
     FROM courses c
     WHERE c.id = ? AND c.active = 1 AND c.price = ?
   `).bind(
-    id, body.name.trim(), body.email || '', body.phone || '', participants, participants,
-    participants, body.course_id, body.expected_price,
+    // created_at 一律寫 ISO 8601 UTC（帶 Z），不用資料表預設的 datetime('now')（ZER-1690）
+    id, name, email, phone, participants, participants,
+    participants, new Date().toISOString(), body.course_id, body.expected_price,
   ).run()
   if (!result.meta.changes) {
     const latest = await c.env.DB.prepare(

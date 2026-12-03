@@ -3,17 +3,19 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { app } from '../src/index'
 import { sendDueReminders } from '../src/lib/notify'
-import { adminHeaders, createDb, createMailer, jwtSecret } from './helpers'
+import { adminHeaders, createDb, createMailer, jwtSecret, stubSiteverify, turnstileEnv, turnstileHeader } from './helpers'
+
+stubSiteverify()
 
 function setup() {
   const { db, raw } = createDb()
   const mailer = createMailer()
-  const env = { DB: db, EMAIL: mailer.EMAIL, JWT_SECRET: jwtSecret } as never
+  const env = { DB: db, EMAIL: mailer.EMAIL, JWT_SECRET: jwtSecret, ...turnstileEnv } as never
   raw.exec(`INSERT INTO courses (id, title, location, price, start_date, end_date, capacity, active)
     VALUES ('c1', '桌遊入門', '台北市信義路1號', 500, '2027-01-02T10:00', '2027-01-02T12:00', 2, 1)`)
   const req = (path: string, init?: RequestInit) => app.request(path, init, env)
   const register = (body: Record<string, unknown>) => req('/api/registrations', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...turnstileHeader },
     body: JSON.stringify({ course_id: 'c1', expected_price: 500, ...body }),
   })
   const col = (sql: string) => raw.prepare(sql).all() as Array<Record<string, unknown>>
