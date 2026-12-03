@@ -2,6 +2,12 @@ name = "ipat-api"
 main = "src/index.ts"
 compatibility_date = "2024-12-01"
 
+# 正式網址（ZER-1674）：Cloudflare 代管 ipat.org.tw，部署時自動建立 DNS 與憑證
+routes = [
+  { pattern = "ipat.org.tw", custom_domain = true },
+  { pattern = "www.ipat.org.tw", custom_domain = true },
+]
+
 # 前端與 API 同一個 Worker：只有 /api/* 與 /images/* 先進 Worker，
 # 其他路徑回前端 build 輸出，找不到的路徑回 index.html（SPA）。
 # 本機啟動前先在 frontend/ 執行 npm run build。
