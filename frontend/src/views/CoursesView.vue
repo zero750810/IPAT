@@ -358,10 +358,28 @@
               </div>
               <div ref="turnstileEl" class="mb-3"></div>
               <p v-if="turnstile.failed.value" class="text-danger small">真人驗證載入失敗，請重新整理頁面後再試。</p>
+              <div class="form-check mb-1">
+                <input id="regConsent" v-model="form.agreed" type="checkbox" class="form-check-input" required />
+                <label for="regConsent" class="form-check-label small">
+                  我同意{{ ORG_NAME }}蒐集姓名、電話、Email，僅用於本次課程報名聯繫與通知；可來信 {{ CONTACT_EMAIL }} 查詢、更正或刪除。
+                </label>
+              </div>
+              <details class="small mb-3">
+                <summary>完整說明</summary>
+                <ul class="mt-2 mb-0 ps-3">
+                  <li>蒐集目的：課程報名、繳費確認、開課與異動通知。</li>
+                  <li>個資類別：姓名、電話、Email。</li>
+                  <li>利用期間：本課程辦理期間及結束後的必要保存期間。</li>
+                  <li>利用地區與對象：台灣地區，僅{{ ORG_NAME }}辦理本課程的人員。</li>
+                  <li>利用方式：以電話、Email 聯絡與通知。</li>
+                  <li>您的權利：可來信 {{ CONTACT_EMAIL }} 查詢、閱覽、複製、更正、停止利用或刪除。</li>
+                  <li>不提供的影響：無法完成報名。</li>
+                </ul>
+              </details>
               <button
                 type="submit"
                 class="btn btn-primary w-100"
-                :disabled="submitting || !turnstile.token.value"
+                :disabled="submitting || !turnstile.token.value || !form.agreed"
               >
                 {{ submitting ? '送出中...' : !turnstile.token.value ? '驗證中...' : priceNotice ? '確認新價格並重新送出' : '送出報名' }}
               </button>
@@ -380,7 +398,7 @@ import { ApiError, useCourses, submitRegistration } from '../composables/useApi'
 import SectionTitle from '../components/SectionTitle.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
 import type { Course } from '../types'
-import { BANK, CONTACT_EMAIL } from '../../../shared/association'
+import { BANK, CONTACT_EMAIL, ORG_NAME } from '../../../shared/association'
 import { formatCourseRange, isCourseEnded } from '../../../shared/course-time'
 import { useRoute } from 'vue-router'
 import { useTurnstile } from '../composables/useTurnstile'
@@ -416,6 +434,7 @@ const form = reactive({
   email: '',
   phone: '',
   participants: 1,
+  agreed: false,
 })
 
 const ended = (course: Course) => isCourseEnded(course.start_date)
@@ -457,12 +476,13 @@ function openRegistration(course: Course) {
   form.email = ''
   form.phone = ''
   form.participants = 1
+  form.agreed = false
   priceNotice.value = ''
   showRegModal.value = true
 }
 
 async function handleSubmit() {
-  if (!selectedCourse.value) return
+  if (!selectedCourse.value || !form.agreed) return
   submitting.value = true
   errorNotice.value = ''
   try {
