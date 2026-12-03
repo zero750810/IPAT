@@ -376,9 +376,11 @@ import SectionTitle from '../components/SectionTitle.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
 import type { Course } from '../types'
 import { BANK, CONTACT_EMAIL } from '../../../shared/association'
-import { isCourseEnded, parseCourseTime, taipeiParts } from '../../../shared/course-time'
+import { formatCourseRange, isCourseEnded } from '../../../shared/course-time'
+import { useRoute } from 'vue-router'
 
 const { courses, loading, fetchCourses } = useCourses()
+const route = useRoute()
 const selectedCourse = ref<Course | null>(null)
 const showDetailModal = ref(false)
 const showRegModal = ref(false)
@@ -424,18 +426,7 @@ const calculatedFee = computed(() => {
   return form.participants * selectedCourse.value.price
 })
 
-function formatCourseTime(startDate: string, endDate: string): string {
-  const startMs = parseCourseTime(startDate)
-  if (startMs === null) return ''
-  const start = taipeiParts(startMs)
-  const endMs = parseCourseTime(endDate)
-  const fmtDate = (p: ReturnType<typeof taipeiParts>) => `${p.y}/${p.m}/${p.d}`
-  const fmtTime = (p: ReturnType<typeof taipeiParts>) => `${p.hh}:${p.mm}`
-  if (endMs === null) return `${fmtDate(start)} ${fmtTime(start)}`
-  const end = taipeiParts(endMs)
-  if (fmtDate(start) === fmtDate(end)) return `${fmtDate(start)} ${fmtTime(start)}~${fmtTime(end)}`
-  return `${fmtDate(start)} ${fmtTime(start)}~${fmtDate(end)} ${fmtTime(end)}`
-}
+const formatCourseTime = formatCourseRange
 
 function calculateFee() {
   if (form.participants < 1) form.participants = 1
@@ -500,5 +491,11 @@ async function load() {
   }
 }
 
-onMounted(load)
+// 從首頁「我要報名」進來時（/courses?course=代號），直接打開那門課的介紹
+onMounted(async () => {
+  await load()
+  const id = route.query.course
+  const target = typeof id === 'string' ? activeCourses.value.find((c) => c.id === id) : undefined
+  if (target) openDetail(target)
+})
 </script>

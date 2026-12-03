@@ -39,3 +39,17 @@ export function taipeiDateKey(ms: number): string {
   const p = taipeiParts(ms)
   return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`
 }
+
+// 課程時間顯示，例：2026/12/19 09:00~12:00；跨日時兩端都寫日期。一律用台灣時間。
+export function formatCourseRange(startDate: string | null | undefined, endDate: string | null | undefined): string {
+  const startMs = parseCourseTime(startDate)
+  if (startMs === null) return ''
+  const start = taipeiParts(startMs)
+  const endMs = parseCourseTime(endDate)
+  const fmtDate = (p: ReturnType<typeof taipeiParts>) => `${p.y}/${p.m}/${p.d}`
+  const fmtTime = (p: ReturnType<typeof taipeiParts>) => `${p.hh}:${p.mm}`
+  if (endMs === null) return `${fmtDate(start)} ${fmtTime(start)}`
+  const end = taipeiParts(endMs)
+  if (fmtDate(start) === fmtDate(end)) return `${fmtDate(start)} ${fmtTime(start)}~${fmtTime(end)}`
+  return `${fmtDate(start)} ${fmtTime(start)}~${fmtDate(end)} ${fmtTime(end)}`
+}

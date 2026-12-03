@@ -100,7 +100,7 @@
               role="button"
               @click="openCourseModal(course)"
             >
-              <div class="card-body">
+              <div class="card-body d-flex flex-column">
                 <h5 class="card-title">{{ course.title }}</h5>
                 <p class="card-text mb-1">
                   <i class="bi bi-person"></i> {{ course.teacher }}
@@ -114,6 +114,17 @@
                 <p class="card-text mb-1">
                   <i class="bi bi-people"></i> {{ course.capacity }} 人
                 </p>
+                <div class="mt-auto pt-2">
+                  <router-link
+                    v-if="canRegister(course)"
+                    :to="{ path: '/courses', query: { course: course.id } }"
+                    class="btn btn-primary w-100"
+                    @click.stop
+                  >
+                    我要報名
+                  </router-link>
+                  <span v-else-if="isCourseEnded(course.start_date)" class="badge bg-secondary">已結束</span>
+                </div>
               </div>
             </div>
           </div>
@@ -222,6 +233,7 @@ import { useNews, useCourses, usePhotoAlbums } from '../composables/useApi'
 import SectionTitle from '../components/SectionTitle.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
 import type { News, Course } from '../types'
+import { formatCourseRange, isCourseEnded } from '../../../shared/course-time'
 
 const { news: newsList, loading: newsLoading, fetchNews } = useNews()
 const { courses: coursesList, loading: coursesLoading, fetchCourses } = useCourses()
@@ -253,27 +265,9 @@ function truncate(text: string, length: number): string {
   return stripped.length > length ? stripped.slice(0, length) + '...' : stripped
 }
 
-function formatCourseTime(startDate: string, endDate: string): string {
-  const start = new Date(startDate)
-  const end = new Date(endDate)
-
-  const sYear = start.getFullYear()
-  const sMonth = start.getMonth() + 1
-  const sDay = start.getDate()
-  const sHour = String(start.getHours()).padStart(2, '0')
-  const sMin = String(start.getMinutes()).padStart(2, '0')
-
-  const eYear = end.getFullYear()
-  const eMonth = end.getMonth() + 1
-  const eDay = end.getDate()
-  const eHour = String(end.getHours()).padStart(2, '0')
-  const eMin = String(end.getMinutes()).padStart(2, '0')
-
-  if (sYear === eYear && sMonth === eMonth && sDay === eDay) {
-    return `${sYear}/${sMonth}/${sDay} ${sHour}:${sMin}~${eHour}:${eMin}`
-  }
-  return `${sYear}/${sMonth}/${sDay} ${sHour}:${sMin}~${eYear}/${eMonth}/${eDay} ${eHour}:${eMin}`
-}
+const formatCourseTime = formatCourseRange
+// 後台已隱藏或已開課的課程不給報名
+const canRegister = (course: Course) => course.active !== 0 && !isCourseEnded(course.start_date)
 
 function parseUrls(urlsStr: string): Array<{ text: string; link: string }> {
   if (!urlsStr) return []
