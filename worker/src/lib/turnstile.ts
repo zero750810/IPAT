@@ -37,9 +37,13 @@ export async function verifyTurnstile(
       body,
       signal: AbortSignal.timeout(10_000),
     })
-    if (!res.ok) return false
+    if (!res.ok) {
+      console.warn('Turnstile 驗證失敗', JSON.stringify({ reason: 'http_status', status: res.status, body: (await res.text()).slice(0, 200) }))
+      return false
+    }
     result = (await res.json()) as SiteverifyResult
-  } catch {
+  } catch (e) {
+    console.warn('Turnstile 驗證失敗', JSON.stringify({ reason: 'fetch_error', message: String(e) }))
     return false
   }
 
