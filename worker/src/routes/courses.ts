@@ -1,13 +1,13 @@
 import { Hono } from 'hono'
 import type { Env } from '../index'
-import { acceptedCountSql } from '../lib/capacity'
+import { acceptedCountSql, waitlistedCountSql } from '../lib/capacity'
 
 export const coursesRoutes = new Hono<Env>()
 
 // 取得所有課程
 coursesRoutes.get('/', async (c) => {
   const activeOnly = c.req.query('active')
-  let query = `SELECT c.*, ${acceptedCountSql('c')} AS accepted_count FROM courses c`
+  let query = `SELECT c.*, ${acceptedCountSql('c')} AS accepted_count, ${waitlistedCountSql('c')} AS waitlisted_count FROM courses c`
   if (activeOnly === 'true') {
     query += ' WHERE c.active = 1'
   }
@@ -21,7 +21,7 @@ coursesRoutes.get('/', async (c) => {
 coursesRoutes.get('/:id', async (c) => {
   const id = c.req.param('id')
   const result = await c.env.DB.prepare(
-    `SELECT c.*, ${acceptedCountSql('c')} AS accepted_count FROM courses c WHERE c.id = ?`
+    `SELECT c.*, ${acceptedCountSql('c')} AS accepted_count, ${waitlistedCountSql('c')} AS waitlisted_count FROM courses c WHERE c.id = ?`
   ).bind(id).first()
 
   if (!result) return c.json({ error: '找不到此課程' }, 404)

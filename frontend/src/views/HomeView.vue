@@ -119,8 +119,8 @@
                 <p class="card-text mb-1">
                   <i class="bi bi-currency-dollar"></i> {{ formatPrice(course.price) }}
                 </p>
-                <p v-if="formatSeats(course)" class="card-text mb-1">
-                  <i class="bi bi-people"></i> {{ formatSeats(course) }}
+                <p v-if="formatSeats(course, isCourseEnded(course.start_date))" class="card-text mb-1">
+                  <i class="bi bi-people"></i> {{ formatSeats(course, isCourseEnded(course.start_date)) }}
                 </p>
                 <div class="mt-auto pt-2">
                   <router-link
@@ -213,7 +213,7 @@
             <p><strong>地點：</strong>{{ selectedCourse.location }}</p>
             <p><strong>費用：</strong>{{ formatPrice(selectedCourse.price) }}</p>
             <p><strong>時間：</strong>{{ formatCourseTime(selectedCourse.start_date, selectedCourse.end_date) }}</p>
-            <p v-if="formatSeats(selectedCourse)"><strong>名額：</strong>{{ formatSeats(selectedCourse) }}</p>
+            <p v-if="formatSeats(selectedCourse, isCourseEnded(selectedCourse.start_date))"><strong>名額：</strong>{{ formatSeats(selectedCourse, isCourseEnded(selectedCourse.start_date)) }}</p>
             <div v-if="selectedCourse.description" v-html="safeHtml(selectedCourse.description)"></div>
             <div v-if="parseUrls(selectedCourse.urls).length" class="mt-3">
               <a

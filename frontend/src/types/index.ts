@@ -18,6 +18,7 @@ export interface Course {
   end_date: string
   capacity: number
   accepted_count?: number // 正取人數，公開課程 API 提供
+  waitlisted_count?: number // 候補筆數，公開課程 API 提供；大於 0 時新報名一律候補
   active: number
   description: string
   urls: string // JSON array string

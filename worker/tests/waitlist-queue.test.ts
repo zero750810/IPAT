@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { Hono } from 'hono'
 import { registrationsRoutes } from '../src/routes/registrations'
 import { adminRoutes } from '../src/routes/admin'
+import { coursesRoutes } from '../src/routes/courses'
 import type { Env } from '../src/index'
 import { adminHeaders, createBucket, createDb, jwtSecret } from './helpers'
 
@@ -13,6 +14,7 @@ function setup(capacity: number) {
   const app = new Hono<Env>()
   app.route('/api/registrations', registrationsRoutes)
   app.route('/api/admin', adminRoutes)
+  app.route('/api/courses', coursesRoutes)
   const env = { DB: db, IMAGES: createBucket().bucket, JWT_SECRET: jwtSecret } as Env['Bindings']
   const register = async (name: string, participants = 1) => {
     const res = await app.request('/api/registrations', {
@@ -23,7 +25,9 @@ function setup(capacity: number) {
   }
   const adminDelete = async (path: string) =>
     app.request(`/api/admin${path}`, { method: 'DELETE', headers: await adminHeaders() }, env)
-  return { raw, register, adminDelete }
+  const listCourses = async () =>
+    (await (await app.request('/api/courses', {}, env)).json()) as { accepted_count: number; waitlisted_count: number }[]
+  return { raw, register, adminDelete, listCourses }
 }
 
 test('額滿有候補後，正取被刪出空位，新報名仍是候補', async () => {
@@ -54,4 +58,16 @@ test('有報名的課刪除回 409，沒報名的課可以刪', async () => {
   s.raw.exec(`INSERT INTO courses (id, title, price, capacity, active) VALUES ('c2', '空課', 0, 0, 1)`)
   assert.equal((await s.adminDelete('/courses/c2')).status, 200)
   assert.equal(s.raw.prepare(`SELECT 1 FROM courses WHERE id='c2'`).get(), undefined)
+})
+
+
+test('課程列表回報候補筆數，前台據此把有候補的課當成額滿', async () => {
+  const s = setup(2)
+  await s.register('甲')
+  assert.equal((await s.listCourses())[0].waitlisted_count, 0)
+  await s.register('乙')
+  await s.register('丙')
+  const [course] = await s.listCourses()
+  assert.equal(course.accepted_count, 2)
+  assert.equal(course.waitlisted_count, 1)
 })
