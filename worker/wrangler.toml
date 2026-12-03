@@ -71,5 +71,5 @@ FIREBASE_SCRYPT_MEM_COST = "14"
 TURNSTILE_HOSTNAMES = "ipat.org.tw,www.ipat.org.tw"
 # 錯誤監控（ZER-1692）：Sentry SDK 直送自架 Bugsink。DSN 本來就會出現在前端，不是機密；
 # Bugsink 專案建好後填進來（空字串＝不送）。KUMA_PUSH_TOKEN、MONITOR_TEST_KEY 是 wrangler secret。
-SENTRY_DSN = ""
+SENTRY_DSN = "https://42a07e624c5b4c16afdacff8ab21bb72@bugs-k7q2.dev-pulse.org/8"
 ENVIRONMENT = "production"
