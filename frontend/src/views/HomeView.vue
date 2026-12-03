@@ -266,8 +266,8 @@ function truncate(text: string, length: number): string {
 }
 
 const formatCourseTime = formatCourseRange
-// 後台已隱藏或已開課的課程不給報名
-const canRegister = (course: Course) => course.active !== 0 && !isCourseEnded(course.start_date)
+// 已開課的課程不給報名
+const canRegister = (course: Course) => !isCourseEnded(course.start_date)
 
 function parseUrls(urlsStr: string): Array<{ text: string; link: string }> {
   if (!urlsStr) return []
@@ -296,7 +296,7 @@ function openCourseModal(course: Course) {
 
 onMounted(() => {
   fetchNews()
-  fetchCourses()
+  fetchCourses(true)
   fetchAlbums()
 })
 </script>
