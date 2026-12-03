@@ -12,6 +12,7 @@
             class="col"
           >
             <div class="card h-100" role="button" @click="openModal(item)">
+              <img v-if="item.image_url" :src="item.image_url" class="card-img-top" :alt="item.title" />
               <div class="card-body">
                 <h5 class="card-title">{{ item.title }}</h5>
                 <p class="card-text">{{ truncate(item.content, 20) }}</p>
@@ -46,6 +47,7 @@
             <p class="text-muted">
               {{ formatDate(selectedItem.updated_at) }}
             </p>
+            <img v-if="selectedItem.image_url" :src="selectedItem.image_url" class="img-fluid mb-3" :alt="selectedItem.title" />
             <div v-html="selectedItem.content"></div>
             <div v-if="parseUrls(selectedItem.urls).length" class="mt-3">
               <a

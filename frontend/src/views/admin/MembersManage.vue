@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useAdmin } from '../../composables/useApi'
+import ImageUploadField from '../../components/ImageUploadField.vue'
 import type { Member } from '../../types'
+
+// 送出時 tags 是陣列，讀回來時是 JSON 字串
+type MemberPayload = Omit<Member, 'tags'> & { tags: string[] }
 
 const { getAll, create, update, remove } = useAdmin()
 
 const items = ref<Member[]>([])
 const search = ref('')
 const showModal = ref(false)
-const editingItem = ref<Partial<Member> & { tagsInput?: string }>({})
+const editingItem = ref<Partial<Omit<Member, 'tags'>> & { tags?: string; tagsInput?: string }>({})
 const loading = ref(true)
 
 const filteredItems = computed(() => {
@@ -64,9 +68,9 @@ const handleSave = async () => {
       image_url: editingItem.value.image_url,
     }
     if (editingItem.value.id) {
-      await update<Member>('members', editingItem.value.id, data)
+      await update<MemberPayload>('members', editingItem.value.id, data)
     } else {
-      await create<Member>('members', data)
+      await create<MemberPayload>('members', data)
     }
     showModal.value = false
     await fetchData()
@@ -156,8 +160,7 @@ onMounted(fetchData)
                 <input v-model.number="editingItem.sort_order" type="number" class="form-control" />
               </div>
               <div class="mb-3">
-                <label class="form-label">圖片網址</label>
-                <input v-model="editingItem.image_url" type="text" class="form-control" />
+                <ImageUploadField v-model="editingItem.image_url" category="member" label="圖片" />
               </div>
             </div>
             <div class="modal-footer">

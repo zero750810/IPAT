@@ -3,8 +3,8 @@ import type { Env } from '../index'
 
 export const imagesRoutes = new Hono<Env>()
 
-// GET /images/:category/:id.webp — 從 R2 讀取圖片
-// category: member, news, course
+// GET /images/:category/:filename — 從 R2 讀取圖片（檔名含唯一碼，內容不會變，所以可長快取）
+// category: member, news, course, photo-album
 imagesRoutes.get('/:category/:filename', async (c) => {
   const category = c.req.param('category')
   const filename = c.req.param('filename')
@@ -19,6 +19,7 @@ imagesRoutes.get('/:category/:filename', async (c) => {
   headers.set('Content-Type', object.httpMetadata?.contentType || 'image/webp')
   headers.set('Cache-Control', 'public, max-age=31536000, immutable')
   object.writeHttpMetadata(headers)
+  headers.set('X-Content-Type-Options', 'nosniff')
 
   return new Response(object.body, { headers })
 })

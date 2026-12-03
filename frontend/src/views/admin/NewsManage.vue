@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useAdmin } from '../../composables/useApi'
+import ImageUploadField from '../../components/ImageUploadField.vue'
 import type { News } from '../../types'
 
 const { getAll, create, update, remove } = useAdmin()
@@ -124,8 +125,7 @@ onMounted(fetchData)
                 <textarea v-model="editingItem.content" class="form-control" rows="5" required></textarea>
               </div>
               <div class="mb-3">
-                <label class="form-label">圖片網址</label>
-                <input v-model="editingItem.image_url" type="text" class="form-control" />
+                <ImageUploadField v-model="editingItem.image_url" category="news" label="圖片" />
               </div>
             </div>
             <div class="modal-footer">

@@ -1,8 +1,15 @@
 import { Hono } from 'hono'
 import type { Env } from '../index'
 import { authMiddleware, createToken } from '../middleware/auth'
+import { MalformedHashError, verifyPassword } from '../lib/password'
 
 export const adminRoutes = new Hono<Env>()
+
+// urls 欄位存成 JSON 字串；前端編輯時會把原本的字串原樣送回，不能再包一層
+function encodeList(value: string[] | string | undefined): string {
+  if (Array.isArray(value)) return JSON.stringify(value)
+  return typeof value === 'string' && value ? value : '[]'
+}
 
 // 登入
 adminRoutes.post('/login', async (c) => {
@@ -12,17 +19,20 @@ adminRoutes.post('/login', async (c) => {
     return c.json({ error: '帳號或密碼錯誤' }, 401)
   }
 
-  // 驗證密碼（使用 SHA-256 hash 比對）
-  const encoder = new TextEncoder()
-  const data = encoder.encode(password)
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data)
-  const hashArray = Array.from(new Uint8Array(hashBuffer))
-  const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
-
-  if (hashHex !== c.env.ADMIN_PASSWORD_HASH) {
+  let passwordOk = false
+  try {
+    passwordOk = await verifyPassword(password, c.env.ADMIN_PASSWORD_HASH)
+  } catch (e) {
+    if (e instanceof MalformedHashError) return c.json({ error: '後台密碼尚未安全設定' }, 503)
+    throw e
+  }
+  if (!passwordOk) {
     return c.json({ error: '帳號或密碼錯誤' }, 401)
   }
 
+  if (!c.env.JWT_SECRET || c.env.JWT_SECRET === 'change-me-in-production' || c.env.JWT_SECRET.trim().length < 32) {
+    return c.json({ error: '後台金鑰尚未安全設定' }, 503)
+  }
   const token = await createToken({ username, role: 'admin' }, c.env.JWT_SECRET)
   return c.json({ token })
 })
@@ -39,21 +49,21 @@ adminRoutes.get('/news', async (c) => {
 })
 
 adminRoutes.post('/news', async (c) => {
-  const body = await c.req.json<{ title: string; content?: string; urls?: string[]; image_url?: string }>()
+  const body = await c.req.json<{ title: string; content?: string; urls?: string[] | string; image_url?: string }>()
   if (!body.title) return c.json({ error: '標題為必填' }, 400)
 
   const id = crypto.randomUUID()
   const now = new Date().toISOString()
   await c.env.DB.prepare(
     'INSERT INTO news (id, title, content, urls, image_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-  ).bind(id, body.title, body.content || '', JSON.stringify(body.urls || []), body.image_url || '', now, now).run()
+  ).bind(id, body.title, body.content || '', encodeList(body.urls), body.image_url || '', now, now).run()
 
   return c.json({ id }, 201)
 })
 
 adminRoutes.put('/news/:id', async (c) => {
   const id = c.req.param('id')
-  const body = await c.req.json<{ title?: string; content?: string; urls?: string[]; image_url?: string }>()
+  const body = await c.req.json<{ title?: string; content?: string; urls?: string[] | string; image_url?: string }>()
   const now = new Date().toISOString()
 
   const existing = await c.env.DB.prepare('SELECT * FROM news WHERE id = ?').bind(id).first()
@@ -64,7 +74,7 @@ adminRoutes.put('/news/:id', async (c) => {
   ).bind(
     body.title ?? existing.title,
     body.content ?? existing.content,
-    body.urls ? JSON.stringify(body.urls) : (existing.urls as string),
+    body.urls !== undefined ? encodeList(body.urls) : (existing.urls as string),
     body.image_url ?? existing.image_url,
     now,
     id
@@ -91,7 +101,7 @@ adminRoutes.post('/courses', async (c) => {
   const body = await c.req.json<{
     title: string; teacher?: string; location?: string; price?: number
     start_date?: string; end_date?: string; capacity?: number
-    active?: boolean; description?: string; urls?: string[]; image_url?: string
+    active?: boolean; description?: string; urls?: string[] | string; image_url?: string
   }>()
   if (!body.title) return c.json({ error: '標題為必填' }, 400)
 
@@ -103,7 +113,7 @@ adminRoutes.post('/courses', async (c) => {
   ).bind(
     id, body.title, body.teacher || '', body.location || '', body.price || 0,
     body.start_date || '', body.end_date || '', body.capacity || 0,
-    body.active !== false ? 1 : 0, body.description || '', JSON.stringify(body.urls || []), body.image_url || '',
+    body.active !== false ? 1 : 0, body.description || '', encodeList(body.urls), body.image_url || '',
     now, now
   ).run()
 
@@ -115,7 +125,7 @@ adminRoutes.put('/courses/:id', async (c) => {
   const body = await c.req.json<{
     title?: string; teacher?: string; location?: string; price?: number
     start_date?: string; end_date?: string; capacity?: number
-    active?: boolean; description?: string; urls?: string[]; image_url?: string
+    active?: boolean; description?: string; urls?: string[] | string; image_url?: string
   }>()
   const now = new Date().toISOString()
 
@@ -135,7 +145,7 @@ adminRoutes.put('/courses/:id', async (c) => {
     body.capacity ?? existing.capacity,
     body.active !== undefined ? (body.active ? 1 : 0) : existing.active,
     body.description ?? existing.description,
-    body.urls ? JSON.stringify(body.urls) : (existing.urls as string),
+    body.urls !== undefined ? encodeList(body.urls) : (existing.urls as string),
     body.image_url ?? existing.image_url,
     now, id
   ).run()
@@ -159,7 +169,7 @@ adminRoutes.get('/members', async (c) => {
 
 adminRoutes.post('/members', async (c) => {
   const body = await c.req.json<{
-    name: string; introduction?: string; tags?: string[]; urls?: string[]
+    name: string; introduction?: string; tags?: string[]; urls?: string[] | string
     image_url?: string; sort_order?: number
   }>()
   if (!body.name) return c.json({ error: '姓名為必填' }, 400)
@@ -170,7 +180,7 @@ adminRoutes.post('/members', async (c) => {
     'INSERT INTO members (id, name, introduction, tags, urls, image_url, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
   ).bind(
     id, body.name, body.introduction || '', JSON.stringify(body.tags || []),
-    JSON.stringify(body.urls || []), body.image_url || '', body.sort_order || 0, now, now
+    encodeList(body.urls), body.image_url || '', body.sort_order || 0, now, now
   ).run()
 
   return c.json({ id }, 201)
@@ -179,7 +189,7 @@ adminRoutes.post('/members', async (c) => {
 adminRoutes.put('/members/:id', async (c) => {
   const id = c.req.param('id')
   const body = await c.req.json<{
-    name?: string; introduction?: string; tags?: string[]; urls?: string[]
+    name?: string; introduction?: string; tags?: string[]; urls?: string[] | string
     image_url?: string; sort_order?: number
   }>()
   const now = new Date().toISOString()
@@ -193,7 +203,7 @@ adminRoutes.put('/members/:id', async (c) => {
     body.name ?? existing.name,
     body.introduction ?? existing.introduction,
     body.tags ? JSON.stringify(body.tags) : (existing.tags as string),
-    body.urls ? JSON.stringify(body.urls) : (existing.urls as string),
+    body.urls !== undefined ? encodeList(body.urls) : (existing.urls as string),
     body.image_url ?? existing.image_url,
     body.sort_order ?? existing.sort_order,
     now, id
@@ -273,6 +283,29 @@ adminRoutes.get('/registrations', async (c) => {
   return c.json(results)
 })
 
+adminRoutes.put('/registrations/:id/status', async (c) => {
+  const id = c.req.param('id')
+  const body = await c.req.json<{ checked_in?: unknown; paid?: unknown }>().catch(() => null)
+  if (!body || typeof body !== 'object') return c.json({ error: '請提供狀態' }, 400)
+  const { checked_in, paid } = body
+  if ((checked_in !== undefined && typeof checked_in !== 'boolean') ||
+      (paid !== undefined && typeof paid !== 'boolean') ||
+      (checked_in === undefined && paid === undefined)) {
+    return c.json({ error: '報到與匯款必須為是或否' }, 400)
+  }
+
+  const existing = await c.env.DB.prepare('SELECT checked_in, paid FROM registrations WHERE id = ?')
+    .bind(id).first<{ checked_in: number; paid: number }>()
+  if (!existing) return c.json({ error: '找不到此報名' }, 404)
+
+  const nextCheckedIn = checked_in === undefined ? existing.checked_in : (checked_in ? 1 : 0)
+  const nextPaid = paid === undefined ? existing.paid : (paid ? 1 : 0)
+  await c.env.DB.prepare('UPDATE registrations SET checked_in = ?, paid = ? WHERE id = ?')
+    .bind(nextCheckedIn, nextPaid, id).run()
+
+  return c.json({ checked_in: nextCheckedIn, paid: nextPaid })
+})
+
 adminRoutes.delete('/registrations/:id', async (c) => {
   const id = c.req.param('id')
   await c.env.DB.prepare('DELETE FROM registrations WHERE id = ?').bind(id).run()
@@ -280,26 +313,42 @@ adminRoutes.delete('/registrations/:id', async (c) => {
 })
 
 // ===== 圖片上傳 (R2) =====
-adminRoutes.post('/upload/:category/:id', async (c) => {
-  const category = c.req.param('category')
-  const id = c.req.param('id')
+// 每次上傳都產生新 key，網址跟著變，所以公開讀取可以放心長快取。
+const UPLOAD_CATEGORIES = ['member', 'news', 'course', 'photo-album']
+const IMAGE_TYPES: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+}
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
-  if (!['member', 'news', 'course'].includes(category)) {
+adminRoutes.post('/upload/:category', async (c) => {
+  const category = c.req.param('category')
+  if (!UPLOAD_CATEGORIES.includes(category)) {
     return c.json({ error: '無效的分類' }, 400)
   }
 
-  const formData = await c.req.formData()
-  const file = formData.get('file') as File | null
-  if (!file) {
+  const formData = await c.req.formData().catch(() => null)
+  const file = formData?.get('file') as unknown as File | string | null | undefined
+  if (!file || typeof file === 'string') {
     return c.json({ error: '請提供檔案' }, 400)
   }
 
-  const key = `${category}/${id}.webp`
+  const ext = IMAGE_TYPES[file.type]
+  if (!ext) {
+    return c.json({ error: '只接受 JPG、PNG、WebP、GIF 圖片' }, 415)
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return c.json({ error: '圖片不可超過 5MB' }, 413)
+  }
+
+  const key = `${category}/${crypto.randomUUID()}.${ext}`
   await c.env.IMAGES.put(key, file.stream(), {
-    httpMetadata: { contentType: file.type || 'image/webp' },
+    httpMetadata: { contentType: file.type },
   })
 
-  return c.json({ url: `/images/${key}` })
+  return c.json({ url: `/images/${key}` }, 201)
 })
 
 // ===== Dashboard 統計 =====

@@ -1,5 +1,4 @@
 import { Hono } from 'hono'
-import { cors } from 'hono/cors'
 import { newsRoutes } from './routes/news'
 import { coursesRoutes } from './routes/courses'
 import { membersRoutes } from './routes/members'
@@ -15,21 +14,10 @@ export type Env = {
     JWT_SECRET: string
     ADMIN_USERNAME: string
     ADMIN_PASSWORD_HASH: string
-    CORS_ORIGIN: string
   }
 }
 
 const app = new Hono<Env>()
-
-// CORS
-app.use('*', async (c, next) => {
-  const corsMiddleware = cors({
-    origin: c.env.CORS_ORIGIN || '*',
-    allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization'],
-  })
-  return corsMiddleware(c, next)
-})
 
 // Public API
 app.route('/api/news', newsRoutes)

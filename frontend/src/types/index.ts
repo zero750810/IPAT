@@ -55,6 +55,8 @@ export interface Registration {
   phone: string
   participants: number
   total_fee: number
+  checked_in: number
+  paid: number
   created_at: string
 }
 

@@ -98,6 +98,7 @@ ui-debug.log
 .env.development.local
 .env.test.local
 .env.production.local
+worker/.dev.vars
 
 # 依賴項
 node_modules/
@@ -120,3 +121,6 @@ build/
 js/course.js
 js/member.js
 js/news.js
+
+# wrangler 本機狀態
+.wrangler/

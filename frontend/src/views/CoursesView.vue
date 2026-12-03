@@ -141,6 +141,7 @@
               style="cursor: pointer"
               @click="openDetail(course)"
             >
+              <img v-if="course.image_url" :src="course.image_url" class="card-img-top" :alt="course.title" />
               <div class="card-body d-flex flex-column">
                 <h5 class="card-title">{{ course.title }}</h5>
                 <p class="card-text mb-1">
@@ -202,6 +203,7 @@
                 <p>{{ selectedCourse.capacity }} 人</p>
               </div>
             </div>
+            <img v-if="selectedCourse.image_url" :src="selectedCourse.image_url" class="img-fluid mb-3" :alt="selectedCourse.title" />
             <div v-if="selectedCourse.description" class="mb-3">
               <div v-html="selectedCourse.description"></div>
             </div>

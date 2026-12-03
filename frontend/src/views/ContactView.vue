@@ -17,51 +17,14 @@
             ></iframe>
           </div>
           <div class="col-md-6">
-            <form @submit.prevent="handleSubmit">
-              <div class="mb-3">
-                <label for="contactName" class="form-label">姓名</label>
-                <input
-                  id="contactName"
-                  v-model="form.name"
-                  type="text"
-                  class="form-control"
-                  required
-                />
-              </div>
-              <div class="mb-3">
-                <label for="contactEmail" class="form-label">Email</label>
-                <input
-                  id="contactEmail"
-                  v-model="form.email"
-                  type="email"
-                  class="form-control"
-                  required
-                />
-              </div>
-              <div class="mb-3">
-                <label for="contactSubject" class="form-label">主旨</label>
-                <input
-                  id="contactSubject"
-                  v-model="form.subject"
-                  type="text"
-                  class="form-control"
-                  required
-                />
-              </div>
-              <div class="mb-3">
-                <label for="contactMessage" class="form-label">訊息內容</label>
-                <textarea
-                  id="contactMessage"
-                  v-model="form.message"
-                  class="form-control"
-                  rows="5"
-                  required
-                ></textarea>
-              </div>
-              <button type="submit" class="btn btn-primary w-100">
-                送出訊息
-              </button>
-            </form>
+            <h5>國際遊戲協會臺灣分會</h5>
+            <p class="mb-2">
+              <i class="bi bi-geo-alt me-2"></i>116台北市文山區景福街3巷21號
+            </p>
+            <p class="mb-2">
+              <i class="bi bi-envelope me-2"></i>
+              <a href="mailto:ipat1080224@gmail.com">ipat1080224@gmail.com</a>
+            </p>
           </div>
         </div>
       </div>
@@ -70,21 +33,5 @@
 </template>
 
 <script setup lang="ts">
-import { reactive } from 'vue'
 import SectionTitle from '../components/SectionTitle.vue'
-
-const form = reactive({
-  name: '',
-  email: '',
-  subject: '',
-  message: '',
-})
-
-function handleSubmit() {
-  alert('感謝您的來信，我們將盡快回覆！')
-  form.name = ''
-  form.email = ''
-  form.subject = ''
-  form.message = ''
-}
 </script>

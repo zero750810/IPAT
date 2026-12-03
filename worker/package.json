@@ -5,14 +5,18 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "db:init": "wrangler d1 execute ipat-db --local --file=schema.sql",
-    "db:seed": "wrangler d1 execute ipat-db --local --file=seed.sql"
+    "db:migrate": "wrangler d1 migrations apply ipat-db --local",
+    "db:seed": "wrangler d1 execute ipat-db --local --file=seed.sql",
+    "hash-password": "tsx scripts/hash-password.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "hono": "^4.7.10"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250402.0",
+    "tsx": "^4.23.15",
     "typescript": "^5.8.3",
     "wrangler": "^4.14.1"
   }

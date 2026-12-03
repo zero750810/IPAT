@@ -1,8 +1,6 @@
 import { ref } from 'vue'
 import type { News, Course, Member, PhotoAlbum, AdminStats } from '../types'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8787'
-
 export class ApiError extends Error {
   readonly status: number
   readonly code?: string
@@ -16,22 +14,17 @@ export class ApiError extends Error {
   }
 }
 
-// R2 圖片 URL 生成
-export function getImageUrl(category: 'member' | 'news' | 'course', id: string): string {
-  return `${API_BASE}/images/${category}/${id}.webp`
-}
-
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const token = localStorage.getItem('admin_token')
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(options?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(options?.headers as Record<string, string>),
   }
   if (token) {
     headers['Authorization'] = `Bearer ${token}`
   }
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers })
+  const res = await fetch(path, { ...options, headers })
   if (!res.ok) {
     const error = await res.json().catch(() => ({ error: '請求失敗' })) as {
       error?: string
@@ -151,7 +144,21 @@ export function useAdmin() {
   const getStats = () => request<AdminStats>('/api/admin/stats')
 
   // Generic CRUD
-  const getAll = <T>(resource: string) => request<T[]>(`/api/admin/${resource}`)
+  const getAll = <T>(resource: string, query = '') => request<T[]>(`/api/admin/${resource}${query}`)
+
+  // 圖片上傳：每次回傳新網址，呼叫端把它寫進該筆資料的 image_url
+  const uploadImage = async (category: 'member' | 'news' | 'course' | 'photo-album', file: File) => {
+    const form = new FormData()
+    form.set('file', file)
+    const { url } = await request<{ url: string }>(`/api/admin/upload/${category}`, { method: 'POST', body: form })
+    return url
+  }
+
+  const setRegistrationStatus = (id: string, status: { checked_in?: boolean; paid?: boolean }) =>
+    request<{ checked_in: number; paid: number }>(`/api/admin/registrations/${id}/status`, {
+      method: 'PUT',
+      body: JSON.stringify(status),
+    })
 
   const create = <T>(resource: string, data: Partial<T>) =>
     request<{ id: string }>(`/api/admin/${resource}`, {
@@ -170,5 +177,5 @@ export function useAdmin() {
       method: 'DELETE',
     })
 
-  return { loading, login, logout, isLoggedIn, getStats, getAll, create, update, remove }
+  return { loading, login, logout, isLoggedIn, getStats, getAll, uploadImage, setRegistrationStatus, create, update, remove }
 }

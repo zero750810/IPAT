@@ -17,7 +17,7 @@
                 <div class="col-md-3">
                   <img
                     v-show="!imageErrors.has(member.id)"
-                    :src="getImageUrl('member', member.id)"
+                    :src="member.image_url || `/images/member/${member.id}.webp`"
                     class="img-fluid rounded-start"
                     :alt="member.name"
                     @error="onImageError(member.id)"
@@ -53,7 +53,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useMembers, getImageUrl } from '../composables/useApi'
+import { useMembers } from '../composables/useApi'
 import type { Member } from '../types'
 import SectionTitle from '../components/SectionTitle.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'

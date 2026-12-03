@@ -10,6 +10,9 @@ export async function authMiddleware(c: Context<Env>, next: Next) {
   const token = authHeader.slice(7)
   try {
     const payload = await verifyToken(token, c.env.JWT_SECRET)
+    if (payload.role !== 'admin' || payload.username !== c.env.ADMIN_USERNAME) {
+      return c.json({ error: '無後台存取權限' }, 403)
+    }
     c.set('user' as never, payload)
     await next()
   } catch {
@@ -18,6 +21,7 @@ export async function authMiddleware(c: Context<Env>, next: Next) {
 }
 
 export async function createToken(payload: Record<string, unknown>, secret: string): Promise<string> {
+  assertSecret(secret)
   const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
   const body = btoa(JSON.stringify({ ...payload, exp: Date.now() + 24 * 60 * 60 * 1000 }))
   const signature = await sign(`${header}.${body}`, secret)
@@ -25,17 +29,33 @@ export async function createToken(payload: Record<string, unknown>, secret: stri
 }
 
 async function verifyToken(token: string, secret: string): Promise<Record<string, unknown>> {
+  assertSecret(secret)
   const parts = token.split('.')
   if (parts.length !== 3) throw new Error('Invalid token')
 
   const [header, body, signature] = parts
+  const jwtHeader = JSON.parse(atob(header)) as { alg?: string; typ?: string }
+  if (jwtHeader.alg !== 'HS256' || jwtHeader.typ !== 'JWT') throw new Error('Invalid algorithm')
   const expectedSig = await sign(`${header}.${body}`, secret)
-  if (signature !== expectedSig) throw new Error('Invalid signature')
+  if (!timingSafeEqual(signature, expectedSig)) throw new Error('Invalid signature')
 
   const payload = JSON.parse(atob(body))
-  if (payload.exp && payload.exp < Date.now()) throw new Error('Token expired')
+  if (!Number.isFinite(payload.exp) || payload.exp <= Date.now()) throw new Error('Token expired')
 
   return payload
+}
+
+function assertSecret(secret: string): void {
+  if (!secret || secret === 'change-me-in-production' || secret.trim().length < 32) {
+    throw new Error('JWT_SECRET is not configured securely')
+  }
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let difference = 0
+  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return difference === 0
 }
 
 async function sign(data: string, secret: string): Promise<string> {

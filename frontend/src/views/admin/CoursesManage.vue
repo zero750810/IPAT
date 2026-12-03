@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useAdmin } from '../../composables/useApi'
+import ImageUploadField from '../../components/ImageUploadField.vue'
 import type { Course } from '../../types'
 
 const { getAll, create, update, remove } = useAdmin()
@@ -38,7 +39,7 @@ const openCreate = () => {
     start_date: '',
     end_date: '',
     capacity: 0,
-    active: true,
+    active: 1,
     description: '',
     image_url: '',
   }
@@ -170,12 +171,11 @@ onMounted(fetchData)
                   <textarea v-model="editingItem.description" class="form-control" rows="4"></textarea>
                 </div>
                 <div class="col-md-9">
-                  <label class="form-label">圖片網址</label>
-                  <input v-model="editingItem.image_url" type="text" class="form-control" />
+                  <ImageUploadField v-model="editingItem.image_url" category="course" label="圖片" />
                 </div>
                 <div class="col-md-3 d-flex align-items-end">
                   <div class="form-check">
-                    <input v-model="editingItem.active" type="checkbox" class="form-check-input" id="activeCheck" />
+                    <input v-model="editingItem.active" :true-value="1" :false-value="0" type="checkbox" class="form-check-input" id="activeCheck" />
                     <label class="form-check-label" for="activeCheck">啟用課程</label>
                   </div>
                 </div>

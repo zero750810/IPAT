@@ -2,10 +2,19 @@ name = "ipat-api"
 main = "src/index.ts"
 compatibility_date = "2024-12-01"
 
+# 前端與 API 同一個 Worker：只有 /api/* 與 /images/* 先進 Worker，
+# 其他路徑回前端 build 輸出，找不到的路徑回 index.html（SPA）。
+# 本機啟動前先在 frontend/ 執行 npm run build。
+[assets]
+directory = "../frontend/dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/images/*"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "ipat-db"
 database_id = "placeholder-id"
+migrations_dir = "migrations"
 
 [[r2_buckets]]
 binding = "IMAGES"
@@ -13,6 +22,5 @@ bucket_name = "ipat-images"
 
 [vars]
 ADMIN_USERNAME = "admin"
-ADMIN_PASSWORD_HASH = "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9"
-JWT_SECRET = "change-me-in-production"
-CORS_ORIGIN = "http://localhost:5174"
+# 機密不放這裡：ADMIN_PASSWORD_HASH、JWT_SECRET
+# 本機放 worker/.dev.vars（見 .dev.vars.example），正式環境用 wrangler secret put。

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useAdmin } from '../../composables/useApi'
+import ImageUploadField from '../../components/ImageUploadField.vue'
 import type { PhotoAlbum } from '../../types'
 
 const { getAll, create, update, remove } = useAdmin()
@@ -126,8 +127,7 @@ onMounted(fetchData)
                 <input v-model="editingItem.url" type="url" class="form-control" required />
               </div>
               <div class="mb-3">
-                <label class="form-label">封面圖片網址</label>
-                <input v-model="editingItem.image_url" type="text" class="form-control" />
+                <ImageUploadField v-model="editingItem.image_url" category="photo-album" label="封面圖片" />
               </div>
             </div>
             <div class="modal-footer">
