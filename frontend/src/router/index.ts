@@ -38,6 +38,7 @@ const router = createRouter({
         { path: 'members', component: () => import('../views/admin/MembersManage.vue') },
         { path: 'photo-albums', component: () => import('../views/admin/PhotoAlbumsManage.vue') },
         { path: 'registrations', component: () => import('../views/admin/RegistrationsManage.vue') },
+        { path: 'password', component: () => import('../views/admin/PasswordChange.vue') },
       ],
     },
   ],
