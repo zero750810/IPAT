@@ -80,11 +80,14 @@ registrationsRoutes.post('/', async (c) => {
   }
 
   // 正取或候補在同一句 SQL 內決定並寫入：剩餘名額夠整組才正取，否則整組候補。
+  // 該課已有人在候補時（ZER-1693），新報名一律候補，不插隊（名額不限的課不適用）。
   const id = crypto.randomUUID()
   const result = await c.env.DB.prepare(`
     INSERT INTO registrations (id, course_id, name, email, phone, participants, total_fee, status, created_at)
     SELECT ?, c.id, ?, ?, ?, ?, c.price * ?,
-      CASE WHEN c.capacity <= 0 OR ${acceptedCountSql('c')} + ? <= c.capacity
+      CASE WHEN c.capacity <= 0 OR (
+          ${acceptedCountSql('c')} + ? <= c.capacity
+          AND NOT EXISTS (SELECT 1 FROM registrations w WHERE w.course_id = c.id AND w.status = 'waitlisted'))
         THEN 'accepted' ELSE 'waitlisted' END,
       ?
     FROM courses c

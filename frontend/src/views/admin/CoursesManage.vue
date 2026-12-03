@@ -78,7 +78,8 @@ const handleDelete = async (item: Course) => {
     await remove('courses', item.id)
     await fetchData()
   } catch (e: any) {
-    alert('刪除失敗：' + (e.message || '未知錯誤'))
+    // 後端會說明原因（例如已有報名資料、請改用停用），直接顯示給管理員
+    alert(e.message || '刪除失敗，請稍後再試')
   }
 }
 

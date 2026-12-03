@@ -34,7 +34,8 @@ test('名額內正取，剩餘名額不夠整組則整組候補、不拆開', as
   assert.equal(w.body.status, 'waitlisted')
   assert.equal(s.n('accepted'), 4)
   assert.equal(s.n('waitlisted'), 2) // 整組 2 人都在候補
-  assert.equal((await s.register('丙', 1)).body.status, 'accepted') // 剩 1 剛好夠
+  // 剩 1 剛好夠，但前面已有人候補，不插隊（ZER-1693）
+  assert.equal((await s.register('丙', 1)).body.status, 'waitlisted')
 })
 
 test('名額 0（不限）一律正取', async () => {
@@ -44,8 +45,8 @@ test('名額 0（不限）一律正取', async () => {
 
 test('名額只計正取人數，候補不占名額；課程列表回正取人數', async () => {
   const s = setup(5)
-  s.raw.exec(`INSERT INTO registrations (id, course_id, name, participants, status) VALUES ('w1', 'c1', '候補者', 3, 'waitlisted')`)
-  assert.equal((await s.register('甲', 5)).body.status, 'accepted') // 候補 3 人不影響
+  assert.equal((await s.register('甲', 5)).body.status, 'accepted')
+  s.raw.exec(`INSERT INTO registrations (id, course_id, name, participants, status) VALUES ('w1', 'c1', '候補者', 3, 'waitlisted')`) // 候補 3 人不計入
   const list = (await (await s.app.request('/api/courses', {}, s.env)).json()) as Array<Record<string, unknown>>
   assert.equal(list[0].accepted_count, 5)
   const one = (await (await s.app.request('/api/courses/c1', {}, s.env)).json()) as Record<string, unknown>
