@@ -11,6 +11,7 @@ type SiteverifyResult = {
   action?: string
   hostname?: string
   metadata?: { result_with_testing_key?: boolean }
+  'error-codes'?: string[]
 }
 
 export async function verifyTurnstile(
@@ -42,9 +43,14 @@ export async function verifyTurnstile(
     return false
   }
 
-  if (result.success !== true) return false
-  if (!result.hostname || !hostnames.has(result.hostname)) return false
+  // 失敗時只記錯誤代碼、網域與用途（不記金鑰與驗證碼），方便從 Workers 記錄查原因
+  const fail = (reason: string) => {
+    console.warn('Turnstile 驗證失敗', JSON.stringify({ reason, errorCodes: result['error-codes'], hostname: result.hostname, action: result.action }))
+    return false
+  }
+  if (result.success !== true) return fail('not_success')
+  if (!result.hostname || !hostnames.has(result.hostname)) return fail('hostname')
   // Cloudflare 官方測試金鑰（只用在本機）不回傳 action；正式金鑰一律要對上
-  if (result.action !== expectedAction && result.metadata?.result_with_testing_key !== true) return false
+  if (result.action !== expectedAction && result.metadata?.result_with_testing_key !== true) return fail('action')
   return true
 }
