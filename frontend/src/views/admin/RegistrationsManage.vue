@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useAdmin } from '../../composables/useApi'
+import { buildCsv, downloadCsv } from '../../utils/csv'
 import type { Course, Registration } from '../../types'
 
-const { getAll, remove, setRegistrationStatus, resendConfirmation, sendReminders } = useAdmin()
+const { getAll, remove, setRegistrationStatus, updateRegistrationContact, resendConfirmation, sendReminders } = useAdmin()
 
 const items = ref<Registration[]>([])
 const courses = ref<Course[]>([])
@@ -30,8 +31,9 @@ const filteredItems = computed(() => {
   return byStatus.filter(
     item =>
       item.name.toLowerCase().includes(q) ||
+      (item.phone || '').toLowerCase().includes(q) ||
       (item.course_title && item.course_title.toLowerCase().includes(q)) ||
-      item.email.toLowerCase().includes(q)
+      (item.email || '').toLowerCase().includes(q)
   )
 })
 
@@ -109,6 +111,7 @@ const resend = async (item: Registration) => {
 }
 
 const sendDueReminders = async () => {
+  if (!confirm('確定要寄出提醒信嗎？已寄過的不會重寄。')) return
   sending.value = true
   info.value = ''
   try {
@@ -135,6 +138,56 @@ const handleDelete = async (item: Registration) => {
 
 const formatDate = (d: string) => new Date(d).toLocaleDateString('zh-TW')
 
+// 匯出目前篩選後的名單（欄名與畫面一致）
+const exportCsv = () => {
+  const header = ['課程', '姓名', '電話', 'Email', '人數', '金額', '狀態', '報名時間', '報到', '匯款', '確認信', '提醒信']
+  const rows = filteredItems.value.map(item => [
+    item.course_title || '',
+    item.name,
+    item.phone,
+    item.email,
+    item.participants,
+    item.total_fee,
+    item.status === 'waitlisted' ? '候補' : '正取',
+    new Date(item.created_at).toLocaleString('zh-TW', { hour12: false }),
+    item.checked_in ? '已報到' : '未報到',
+    item.paid ? '已匯款' : '未匯款',
+    item.confirmation_sent_at ? '已寄' : '未寄',
+    item.reminder_sent_at ? '已寄' : '未寄',
+  ])
+  const courseName = courseId.value ? courses.value.find(c => c.id === courseId.value)?.title : ''
+  const today = new Date().toISOString().slice(0, 10)
+  const safeName = (courseName || '全部課程').replace(/[\\/:*?"<>|\s]+/g, '_')
+  downloadCsv(`報名名單_${safeName}_${today}.csv`, buildCsv(header, rows))
+}
+
+// 修改聯絡資料
+const editing = ref<{ id: string; name: string; phone: string; email: string } | null>(null)
+const editError = ref('')
+const savingContact = ref(false)
+
+const openEdit = (item: Registration) => {
+  editError.value = ''
+  editing.value = { id: item.id, name: item.name, phone: item.phone, email: item.email }
+}
+
+const saveContact = async () => {
+  if (!editing.value) return
+  editError.value = ''
+  savingContact.value = true
+  try {
+    const { id, name, phone, email } = editing.value
+    const next = await updateRegistrationContact(id, { name, phone, email })
+    const target = items.value.find(i => i.id === id)
+    if (target) Object.assign(target, next)
+    editing.value = null
+  } catch (e: any) {
+    editError.value = e.message || '儲存失敗'
+  } finally {
+    savingContact.value = false
+  }
+}
+
 onMounted(() => {
   fetchCourses()
   fetchData()
@@ -145,7 +198,10 @@ onMounted(() => {
   <div>
     <div class="d-flex justify-content-between align-items-center mb-4">
       <h2>報名管理</h2>
-      <button class="btn btn-outline-primary" :disabled="sending" @click="sendDueReminders">寄提醒信</button>
+      <div class="d-flex gap-2">
+        <button class="btn btn-outline-secondary" :disabled="loading || !!loadError" @click="exportCsv">匯出名單</button>
+        <button class="btn btn-outline-primary" :disabled="sending" @click="sendDueReminders">寄提醒信</button>
+      </div>
     </div>
 
     <div class="row g-2 mb-3">
@@ -163,7 +219,7 @@ onMounted(() => {
         </select>
       </div>
       <div class="col-md-6">
-        <input v-model="search" type="text" class="form-control" placeholder="搜尋姓名、課程或 Email..." />
+        <input v-model="search" type="text" class="form-control" placeholder="搜尋姓名、電話、課程或 Email" />
       </div>
     </div>
 
@@ -194,6 +250,7 @@ onMounted(() => {
             <th>報名日期</th>
             <th>報到</th>
             <th>匯款</th>
+            <th>信件</th>
             <th>操作</th>
           </tr>
         </thead>
@@ -231,16 +288,54 @@ onMounted(() => {
               >{{ item.paid ? '已匯款' : '未匯款' }}</button>
               <small v-if="saved === `${item.id}:paid`" class="text-success ms-1">已儲存</small>
             </td>
-            <td>
+            <td class="small text-nowrap">
+              <div>確認信 <span :class="item.confirmation_sent_at ? 'text-success' : 'text-muted'">{{ item.confirmation_sent_at ? '已寄' : '未寄' }}</span></div>
+              <div>提醒信 <span :class="item.reminder_sent_at ? 'text-success' : 'text-muted'">{{ item.reminder_sent_at ? '已寄' : '未寄' }}</span></div>
+            </td>
+            <td class="text-nowrap">
+              <button class="btn btn-sm btn-outline-secondary me-1" @click="openEdit(item)">編輯</button>
               <button class="btn btn-sm btn-outline-primary text-nowrap me-1" :disabled="!item.email" @click="resend(item)">重寄確認信</button>
               <button class="btn btn-sm btn-outline-danger" @click="handleDelete(item)">刪除</button>
             </td>
           </tr>
           <tr v-if="filteredItems.length === 0">
-            <td colspan="11" class="text-center text-muted py-4">尚無資料</td>
+            <td colspan="12" class="text-center text-muted py-4">尚無資料</td>
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <!-- 修改聯絡資料 -->
+    <div v-if="editing" class="modal d-block" tabindex="-1" style="background: rgba(0,0,0,0.5)">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">編輯聯絡資料</h5>
+            <button type="button" class="btn-close" aria-label="關閉" @click="editing = null"></button>
+          </div>
+          <form @submit.prevent="saveContact">
+            <div class="modal-body">
+              <div class="mb-3">
+                <label class="form-label">姓名</label>
+                <input v-model="editing.name" type="text" class="form-control" maxlength="50" required />
+              </div>
+              <div class="mb-3">
+                <label class="form-label">電話</label>
+                <input v-model="editing.phone" type="text" class="form-control" />
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Email</label>
+                <input v-model="editing.email" type="text" class="form-control" />
+              </div>
+              <p v-if="editError" class="text-danger mb-0" role="alert">{{ editError }}</p>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" @click="editing = null">取消</button>
+              <button type="submit" class="btn btn-primary" :disabled="savingContact">儲存</button>
+            </div>
+          </form>
+        </div>
+      </div>
     </div>
   </div>
 </template>

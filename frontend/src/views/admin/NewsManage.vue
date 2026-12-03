@@ -2,6 +2,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { useAdmin } from '../../composables/useApi'
 import ImageUploadField from '../../components/ImageUploadField.vue'
+import LinksField from '../../components/admin/LinksField.vue'
+import { linksError } from '../../utils/links'
 import type { News } from '../../types'
 
 const { getAll, create, update, remove } = useAdmin()
@@ -31,7 +33,7 @@ const fetchData = async () => {
 }
 
 const openCreate = () => {
-  editingItem.value = { title: '', content: '', image_url: '' }
+  editingItem.value = { title: '', content: '', urls: '[]', image_url: '' }
   showModal.value = true
 }
 
@@ -41,6 +43,11 @@ const openEdit = (item: News) => {
 }
 
 const handleSave = async () => {
+  const linkProblem = linksError(editingItem.value.urls)
+  if (linkProblem) {
+    alert(linkProblem)
+    return
+  }
   try {
     if (editingItem.value.id) {
       await update<News>('news', editingItem.value.id, editingItem.value)
@@ -129,6 +136,9 @@ onMounted(fetchData)
               <div class="mb-3">
                 <label class="form-label">內容</label>
                 <textarea v-model="editingItem.content" class="form-control" rows="5" required></textarea>
+              </div>
+              <div class="mb-3">
+                <LinksField v-model="editingItem.urls" />
               </div>
               <div class="mb-3">
                 <ImageUploadField v-model="editingItem.image_url" category="news" label="圖片" />

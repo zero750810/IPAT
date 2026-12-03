@@ -151,7 +151,13 @@ export function useAdmin() {
       body: JSON.stringify(status),
     })
 
-  const resendConfirmation = (id: string) =>
+  const updateRegistrationContact = (id: string, contact: { name: string; phone: string; email: string }) =>
+    request<{ name: string; phone: string; email: string }>(`/api/admin/registrations/${id}/contact`, {
+      method: 'PUT',
+      body: JSON.stringify(contact),
+    })
+
+  const resendConfirmation =(id: string) =>
     request<{ message: string }>(`/api/admin/registrations/${id}/resend-confirmation`, { method: 'POST' })
 
   const sendReminders = () =>
@@ -174,5 +180,5 @@ export function useAdmin() {
       method: 'DELETE',
     })
 
-  return { loading, login, logout, isLoggedIn, getStats, getAll, uploadImage, setRegistrationStatus, resendConfirmation, sendReminders, create, update, remove }
+  return { loading, login, logout, isLoggedIn, getStats, getAll, uploadImage, setRegistrationStatus, updateRegistrationContact, resendConfirmation, sendReminders, create, update, remove }
 }

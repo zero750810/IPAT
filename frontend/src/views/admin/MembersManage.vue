@@ -2,6 +2,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { useAdmin } from '../../composables/useApi'
 import ImageUploadField from '../../components/ImageUploadField.vue'
+import LinksField from '../../components/admin/LinksField.vue'
+import { linksError } from '../../utils/links'
 import type { Member } from '../../types'
 
 // 送出時 tags 是陣列，讀回來時是 JSON 字串
@@ -45,7 +47,7 @@ const fetchData = async () => {
 }
 
 const openCreate = () => {
-  editingItem.value = { name: '', introduction: '', tagsInput: '', sort_order: 0, image_url: '' }
+  editingItem.value = { name: '', introduction: '', tagsInput: '', urls: '[]', sort_order: 0, image_url: '' }
   showModal.value = true
 }
 
@@ -58,6 +60,11 @@ const openEdit = (item: Member) => {
 }
 
 const handleSave = async () => {
+  const linkProblem = linksError(editingItem.value.urls)
+  if (linkProblem) {
+    alert(linkProblem)
+    return
+  }
   try {
     const tagsArray = editingItem.value.tagsInput
       ? editingItem.value.tagsInput.split(',').map((t: string) => t.trim()).filter(Boolean)
@@ -66,6 +73,7 @@ const handleSave = async () => {
       name: editingItem.value.name,
       introduction: editingItem.value.introduction,
       tags: tagsArray,
+      urls: editingItem.value.urls || '[]',
       sort_order: editingItem.value.sort_order,
       image_url: editingItem.value.image_url,
     }
@@ -164,6 +172,9 @@ onMounted(fetchData)
               <div class="mb-3">
                 <label class="form-label">排序</label>
                 <input v-model.number="editingItem.sort_order" type="number" class="form-control" />
+              </div>
+              <div class="mb-3">
+                <LinksField v-model="editingItem.urls" />
               </div>
               <div class="mb-3">
                 <ImageUploadField v-model="editingItem.image_url" category="member" label="圖片" />
