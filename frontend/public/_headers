@@ -5,3 +5,7 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# 程式與樣式檔名帶雜湊碼，內容一變檔名就變，可以長期快取（ZER-1721）
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

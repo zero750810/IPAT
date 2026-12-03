@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, type Ref } from 'vue'
 import type { News, Course, Member, PhotoAlbum, AdminStats } from '../types'
 
 export class ApiError extends Error {
@@ -47,68 +47,53 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 // Public API
-export function useNews() {
-  const news = ref<News[]>([])
+// 公開資料快取：同一個網址抓過就先顯示上次的資料、背景再更新（stale-while-revalidate），
+// 換頁不必每次等伺服器。只在第一次（沒有快取）時顯示轉圈圈；有快取時更新失敗就沿用舊資料。
+const publicCache = new Map<string, unknown>()
+
+function useCachedList<T>() {
+  const items = ref<T[]>([]) as Ref<T[]>
   const loading = ref(false)
 
-  const fetchNews = async () => {
-    loading.value = true
+  const load = async (path: string) => {
+    const cached = publicCache.get(path) as T[] | undefined
+    if (cached) items.value = cached
+    loading.value = !cached
     try {
-      news.value = await request<News[]>('/api/news')
+      const fresh = await request<T[]>(path)
+      publicCache.set(path, fresh)
+      items.value = fresh
+    } catch (error) {
+      if (!cached) throw error
     } finally {
       loading.value = false
     }
   }
 
+  return { items, loading, load }
+}
+
+export function useNews() {
+  const { items: news, loading, load } = useCachedList<News>()
+  const fetchNews = () => load('/api/news')
   return { news, loading, fetchNews }
 }
 
 export function useCourses() {
-  const courses = ref<Course[]>([])
-  const loading = ref(false)
-
-  const fetchCourses = async (activeOnly = false) => {
-    loading.value = true
-    try {
-      const query = activeOnly ? '?active=true' : ''
-      courses.value = await request<Course[]>(`/api/courses${query}`)
-    } finally {
-      loading.value = false
-    }
-  }
-
+  const { items: courses, loading, load } = useCachedList<Course>()
+  const fetchCourses = (activeOnly = false) => load(`/api/courses${activeOnly ? '?active=true' : ''}`)
   return { courses, loading, fetchCourses }
 }
 
 export function useMembers() {
-  const members = ref<Member[]>([])
-  const loading = ref(false)
-
-  const fetchMembers = async () => {
-    loading.value = true
-    try {
-      members.value = await request<Member[]>('/api/members')
-    } finally {
-      loading.value = false
-    }
-  }
-
+  const { items: members, loading, load } = useCachedList<Member>()
+  const fetchMembers = () => load('/api/members')
   return { members, loading, fetchMembers }
 }
 
 export function usePhotoAlbums() {
-  const albums = ref<PhotoAlbum[]>([])
-  const loading = ref(false)
-
-  const fetchAlbums = async () => {
-    loading.value = true
-    try {
-      albums.value = await request<PhotoAlbum[]>('/api/photo-albums')
-    } finally {
-      loading.value = false
-    }
-  }
-
+  const { items: albums, loading, load } = useCachedList<PhotoAlbum>()
+  const fetchAlbums = () => load('/api/photo-albums')
   return { albums, loading, fetchAlbums }
 }
 

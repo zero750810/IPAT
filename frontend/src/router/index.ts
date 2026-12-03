@@ -1,15 +1,29 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
+// 公開頁面：換頁時才下載；第一頁載入後、瀏覽器閒置時先預先下載，第一次點進去就不用等
+const publicViews = {
+  HomeView: () => import('../views/HomeView.vue'),
+  AboutView: () => import('../views/AboutView.vue'),
+  MembersView: () => import('../views/MembersView.vue'),
+  NewsView: () => import('../views/NewsView.vue'),
+  CoursesView: () => import('../views/CoursesView.vue'),
+  ContactView: () => import('../views/ContactView.vue'),
+}
+
+export function prefetchPublicViews() {
+  for (const load of Object.values(publicViews)) load().catch(() => {})
+}
+
 const router = createRouter({
   history: createWebHistory(),
   scrollBehavior: () => ({ top: 0 }),
   routes: [
-    { path: '/', component: () => import('../views/HomeView.vue') },
-    { path: '/about', component: () => import('../views/AboutView.vue') },
-    { path: '/members', component: () => import('../views/MembersView.vue') },
-    { path: '/news', component: () => import('../views/NewsView.vue') },
-    { path: '/courses', component: () => import('../views/CoursesView.vue') },
-    { path: '/contact', component: () => import('../views/ContactView.vue') },
+    { path: '/', component: publicViews.HomeView },
+    { path: '/about', component: publicViews.AboutView },
+    { path: '/members', component: publicViews.MembersView },
+    { path: '/news', component: publicViews.NewsView },
+    { path: '/courses', component: publicViews.CoursesView },
+    { path: '/contact', component: publicViews.ContactView },
     { path: '/admin/login', component: () => import('../views/admin/LoginView.vue') },
     {
       path: '/admin',
