@@ -157,10 +157,10 @@
                   <strong>時間：</strong>{{ formatCourseTime(course.start_date, course.end_date) }}
                 </p>
                 <p class="card-text mb-1">
-                  <strong>費用：</strong>NT$ {{ course.price }}
+                  <strong>費用：</strong>{{ formatPrice(course.price) }}
                 </p>
                 <p v-if="course.capacity > 0" class="card-text mb-1">
-                  <strong>名額：</strong>{{ course.capacity }} 人
+                  <strong>名額：</strong>{{ formatSeats(course) }}
                 </p>
                 <p v-if="!ended(course) && isFull(course)" class="card-text mb-1 text-danger">已額滿，可報名候補</p>
                 <div class="mt-auto pt-2">
@@ -206,7 +206,7 @@
               </div>
               <div class="col-md-2">
                 <strong>課程費用</strong>
-                <p>NT$ {{ selectedCourse.price }}</p>
+                <p>{{ formatPrice(selectedCourse.price) }}</p>
               </div>
               <div class="col-md-3">
                 <strong>上課時間</strong>
@@ -217,8 +217,8 @@
                 <p>{{ selectedCourse.location }}</p>
               </div>
               <div v-if="selectedCourse.capacity > 0" class="col-md-2">
-                <strong>課程人數</strong>
-                <p>{{ selectedCourse.capacity }} 人</p>
+                <strong>課程名額</strong>
+                <p>{{ formatSeats(selectedCourse) }}</p>
                 <p v-if="!ended(selectedCourse) && isFull(selectedCourse)" class="text-danger">已額滿，可報名候補</p>
               </div>
             </div>
@@ -385,6 +385,7 @@ import { formatCourseRange, isCourseEnded } from '../../../shared/course-time'
 import { useRoute } from 'vue-router'
 import { useTurnstile } from '../composables/useTurnstile'
 import { parseUrls, safeHtml } from '../utils/content'
+import { formatPrice, formatSeats } from '../utils/course'
 
 const { courses, loading, fetchCourses } = useCourses()
 const route = useRoute()
