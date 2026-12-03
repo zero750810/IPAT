@@ -9,13 +9,17 @@
     "db:seed": "wrangler d1 execute ipat-db --local --file=seed.sql",
     "hash-password": "tsx scripts/hash-password.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "migrate:export": "tsx scripts/migrate/export.ts",
+    "migrate:import": "tsx scripts/migrate/import.ts"
   },
   "dependencies": {
     "hono": "^4.7.10"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250402.0",
+    "@google-cloud/storage": "^9.0.0",
+    "firebase-admin": "^14.5.1",
     "tsx": "^4.23.15",
     "typescript": "^5.8.3",
     "wrangler": "^4.14.1"
