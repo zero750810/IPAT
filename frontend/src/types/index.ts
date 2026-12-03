@@ -59,6 +59,8 @@ export interface Registration {
   checked_in: number
   paid: number
   status: 'accepted' | 'waitlisted'
+  confirmation_sent_at: string | null // NULL = 確認信還沒寄
+  reminder_sent_at: string | null // NULL = 提醒信還沒寄
   created_at: string
 }
 

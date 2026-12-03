@@ -3,13 +3,12 @@ import type { Env } from '../index'
 import { acceptedCountSql } from '../lib/capacity'
 import { afterResponse, sendConfirmation } from '../lib/notify'
 import { isCourseEnded } from '../../../shared/course-time'
+import { EMAIL_PATTERN, PHONE_PATTERN, MAX_NAME_LENGTH, NAME_TOO_LONG, EMAIL_INVALID, PHONE_INVALID } from '../lib/contact'
 
 export const registrationsRoutes = new Hono<Env>()
 
 // 報名內容格式（ZER-1688）。上限依 2026-12 正式資料：單筆最多 21 人、姓名最長 11 字。
 const MAX_PARTICIPANTS = 50
-const EMAIL_PATTERN = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/
-const PHONE_PATTERN = /^[0-9+()#\s-]{6,30}$/
 
 // 課程報名
 registrationsRoutes.post('/', async (c) => {
@@ -42,14 +41,14 @@ registrationsRoutes.post('/', async (c) => {
   const name = body.name.trim()
   const email = typeof body.email === 'string' ? body.email.trim() : ''
   const phone = typeof body.phone === 'string' ? body.phone.trim() : ''
-  if (name.length > 50) {
-    return c.json({ error: '姓名最多 50 字' }, 400)
+  if (name.length > MAX_NAME_LENGTH) {
+    return c.json({ error: NAME_TOO_LONG }, 400)
   }
   if (email && !EMAIL_PATTERN.test(email)) {
-    return c.json({ error: 'Email 格式不正確，請檢查後再送出' }, 400)
+    return c.json({ error: EMAIL_INVALID }, 400)
   }
   if (phone && !PHONE_PATTERN.test(phone)) {
-    return c.json({ error: '電話格式不正確，只能填數字、+、-、括號與空白' }, 400)
+    return c.json({ error: PHONE_INVALID }, 400)
   }
 
   // 檢查課程是否存在且開放

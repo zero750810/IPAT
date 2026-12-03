@@ -5,6 +5,7 @@ import { authMiddleware, createToken } from '../middleware/auth'
 import { authenticateAdmin } from '../lib/admin-auth'
 import { sendConfirmation, sendDueReminders } from '../lib/notify'
 import { isEndBeforeStart } from '../../../shared/course-time'
+import { EMAIL_PATTERN, PHONE_PATTERN, MAX_NAME_LENGTH, NAME_TOO_LONG, EMAIL_INVALID, PHONE_INVALID } from '../lib/contact'
 
 export const adminRoutes = new Hono<Env>()
 
@@ -317,6 +318,26 @@ adminRoutes.put('/registrations/:id/status', async (c) => {
     checked_in: nextCheckedIn, paid: nextPaid, status: nextStatus,
     accepted_count: course?.accepted_count ?? 0, capacity: course?.capacity ?? 0,
   })
+})
+
+// 改報名者的聯絡資料：只動姓名、電話、Email，格式檢查與公開報名同一套
+adminRoutes.put('/registrations/:id/contact', async (c) => {
+  const id = c.req.param('id')
+  const body = await c.req.json<{ name?: unknown; email?: unknown; phone?: unknown }>().catch(() => null)
+  if (!body || typeof body !== 'object') return c.json({ error: '請提供聯絡資料' }, 400)
+
+  if (typeof body.name !== 'string' || !body.name.trim()) return c.json({ error: '姓名為必填' }, 400)
+  const name = body.name.trim()
+  const email = typeof body.email === 'string' ? body.email.trim() : ''
+  const phone = typeof body.phone === 'string' ? body.phone.trim() : ''
+  if (name.length > MAX_NAME_LENGTH) return c.json({ error: NAME_TOO_LONG }, 400)
+  if (email && !EMAIL_PATTERN.test(email)) return c.json({ error: EMAIL_INVALID }, 400)
+  if (phone && !PHONE_PATTERN.test(phone)) return c.json({ error: PHONE_INVALID }, 400)
+
+  const result = await c.env.DB.prepare('UPDATE registrations SET name = ?, email = ?, phone = ? WHERE id = ?')
+    .bind(name, email, phone, id).run()
+  if (!result.meta.changes) return c.json({ error: '找不到此報名' }, 404)
+  return c.json({ name, email, phone })
 })
 
 adminRoutes.delete('/registrations/:id', async (c) => {
