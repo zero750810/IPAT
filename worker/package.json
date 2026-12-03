@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "bash ../scripts/deploy.sh",
     "db:migrate": "wrangler d1 migrations apply ipat-db --local",
     "db:seed": "wrangler d1 execute ipat-db --local --file=seed.sql",
     "admin:set-password": "tsx scripts/admin/set-password.ts",
