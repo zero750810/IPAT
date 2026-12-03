@@ -237,7 +237,7 @@ onMounted(() => {
       <button type="button" class="btn btn-sm btn-outline-danger" @click="fetchData">重試</button>
     </div>
     <div v-else class="table-responsive">
-      <table class="table table-hover align-middle">
+      <table class="table table-hover align-middle text-nowrap">
         <thead>
           <tr>
             <th>課程</th>

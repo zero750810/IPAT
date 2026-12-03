@@ -130,7 +130,7 @@ const END_BEFORE_START = '結束時間不可早於開始時間'
 
 adminRoutes.get('/courses', async (c) => {
   const { results } = await c.env.DB.prepare(
-    'SELECT * FROM courses ORDER BY updated_at DESC'
+    `SELECT c.*, ${acceptedCountSql('c')} AS accepted_count FROM courses c ORDER BY c.updated_at DESC`
   ).all()
   return c.json(results)
 })

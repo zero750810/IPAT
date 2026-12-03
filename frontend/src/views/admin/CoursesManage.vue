@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useAdmin, useCourses } from '../../composables/useApi'
+import { useAdmin } from '../../composables/useApi'
 import ImageUploadField from '../../components/ImageUploadField.vue'
 import LinksField from '../../components/admin/LinksField.vue'
 import { linksError } from '../../utils/links'
@@ -10,11 +10,9 @@ import type { Course } from '../../types'
 const { getAll, create, update, remove } = useAdmin()
 
 const items = ref<Course[]>([])
-// 已報名人數只有公開課程 API 有（正取人數），依課程 id 對照
-const { courses: publicCourses, fetchCourses: fetchPublicCourses } = useCourses()
-const acceptedById = computed(() => new Map(publicCourses.value.map(c => [c.id, c.accepted_count ?? 0])))
 const formatStart = (d: string) => (d ? d.replace('T', ' ') : '-')
-const seats = (item: Course) => `${acceptedById.value.get(item.id) ?? 0} / ${item.capacity > 0 ? item.capacity : '不限'}`
+// 已報名＝正取人數（後台課程 API 提供）
+const seats = (item: Course) => `${item.accepted_count ?? 0} / ${item.capacity > 0 ? item.capacity : '不限'}`
 const search = ref('')
 const showModal = ref(false)
 const editingItem = ref<Partial<Course>>({})
@@ -33,7 +31,6 @@ const fetchData = async () => {
   loadError.value = ''
   try {
     items.value = await getAll<Course>('courses')
-    fetchPublicCourses().catch(() => { /* 讀不到就只顯示 0 */ })
   } catch (e: any) {
     loadError.value = '讀取失敗：' + (e.message || '未知錯誤')
   } finally {

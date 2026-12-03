@@ -25,9 +25,11 @@ function setup(capacity: number) {
   }
   const adminDelete = async (path: string) =>
     app.request(`/api/admin${path}`, { method: 'DELETE', headers: await adminHeaders() }, env)
+  const adminGet = async (path: string) =>
+    app.request(`/api/admin${path}`, { headers: await adminHeaders() }, env)
   const listCourses = async () =>
     (await (await app.request('/api/courses', {}, env)).json()) as { accepted_count: number; waitlisted_count: number }[]
-  return { raw, register, adminDelete, listCourses }
+  return { raw, register, adminDelete, adminGet, listCourses }
 }
 
 test('額滿有候補後，正取被刪出空位，新報名仍是候補', async () => {
@@ -70,4 +72,14 @@ test('課程列表回報候補筆數，前台據此把有候補的課當成額�
   const [course] = await s.listCourses()
   assert.equal(course.accepted_count, 2)
   assert.equal(course.waitlisted_count, 1)
+})
+
+test('後台課程列表直接回正取人數', async () => {
+  const s = setup(2)
+  await s.register('甲')
+  await s.register('乙')
+  await s.register('丙')
+  const res = await s.adminGet('/courses')
+  const [course] = (await res.json()) as { accepted_count: number }[]
+  assert.equal(course.accepted_count, 2)
 })
