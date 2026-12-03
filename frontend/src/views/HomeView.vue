@@ -25,6 +25,10 @@
       <div class="container">
         <SectionTitle title="最新消息" />
         <LoadingSpinner v-if="newsLoading" />
+        <p v-else-if="newsError" class="text-danger mt-4" role="alert">
+          讀取失敗
+          <button type="button" class="btn btn-sm btn-outline-primary ms-2" @click="loadNews">重試</button>
+        </p>
         <div v-else class="row mt-4">
           <div
             v-for="item in visibleNews"
@@ -89,6 +93,10 @@
       <div class="container">
         <SectionTitle title="最新課程" />
         <LoadingSpinner v-if="coursesLoading" />
+        <p v-else-if="coursesError" class="text-danger mt-4" role="alert">
+          讀取失敗
+          <button type="button" class="btn btn-sm btn-outline-primary ms-2" @click="loadCourses">重試</button>
+        </p>
         <div v-else class="row mt-4">
           <div
             v-for="course in visibleCourses"
@@ -109,10 +117,10 @@
                   <i class="bi bi-clock"></i> {{ formatCourseTime(course.start_date, course.end_date) }}
                 </p>
                 <p class="card-text mb-1">
-                  <i class="bi bi-currency-dollar"></i> {{ course.price }}
+                  <i class="bi bi-currency-dollar"></i> {{ formatPrice(course.price) }}
                 </p>
-                <p class="card-text mb-1">
-                  <i class="bi bi-people"></i> {{ course.capacity }} 人
+                <p v-if="formatSeats(course)" class="card-text mb-1">
+                  <i class="bi bi-people"></i> {{ formatSeats(course) }}
                 </p>
                 <div class="mt-auto pt-2">
                   <router-link
@@ -203,9 +211,9 @@
           <div class="modal-body">
             <p><strong>講師：</strong>{{ selectedCourse.teacher }}</p>
             <p><strong>地點：</strong>{{ selectedCourse.location }}</p>
-            <p><strong>費用：</strong>{{ selectedCourse.price }}</p>
+            <p><strong>費用：</strong>{{ formatPrice(selectedCourse.price) }}</p>
             <p><strong>時間：</strong>{{ formatCourseTime(selectedCourse.start_date, selectedCourse.end_date) }}</p>
-            <p><strong>人數：</strong>{{ selectedCourse.capacity }} 人</p>
+            <p v-if="formatSeats(selectedCourse)"><strong>名額：</strong>{{ formatSeats(selectedCourse) }}</p>
             <div v-if="selectedCourse.description" v-html="safeHtml(selectedCourse.description)"></div>
             <div v-if="parseUrls(selectedCourse.urls).length" class="mt-3">
               <a
@@ -220,10 +228,19 @@
               </a>
             </div>
           </div>
+          <div v-if="canRegister(selectedCourse)" class="modal-footer">
+            <router-link
+              :to="{ path: '/courses', query: { course: selectedCourse.id } }"
+              class="btn btn-primary"
+              @click="showCourseModal = false"
+            >
+              我要報名
+            </router-link>
+          </div>
         </div>
       </div>
     </div>
-    <div v-if="showCourseModal" class="modal-backdrop fade show"></div>
+    <div v-if="showCourseModal"class="modal-backdrop fade show"></div>
   </div>
 </template>
 
@@ -235,6 +252,7 @@ import LoadingSpinner from '../components/LoadingSpinner.vue'
 import type { News, Course } from '../types'
 import { formatCourseRange, isCourseEnded } from '../../../shared/course-time'
 import { parseUrls, safeHtml, safeUrl } from '../utils/content'
+import { formatPrice, formatSeats } from '../utils/course'
 
 const { news: newsList, loading: newsLoading, fetchNews } = useNews()
 const { courses: coursesList, loading: coursesLoading, fetchCourses } = useCourses()
@@ -280,9 +298,30 @@ function openCourseModal(course: Course) {
   showCourseModal.value = true
 }
 
+const newsError = ref(false)
+const coursesError = ref(false)
+
+async function loadNews() {
+  newsError.value = false
+  try {
+    await fetchNews()
+  } catch {
+    newsError.value = true
+  }
+}
+
+async function loadCourses() {
+  coursesError.value = false
+  try {
+    await fetchCourses(true)
+  } catch {
+    coursesError.value = true
+  }
+}
+
 onMounted(() => {
-  fetchNews()
-  fetchCourses(true)
-  fetchAlbums()
+  loadNews()
+  loadCourses()
+  fetchAlbums().catch(() => {})
 })
 </script>

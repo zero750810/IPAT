@@ -23,7 +23,7 @@
             </p>
             <p class="mb-2">
               <i class="bi bi-envelope me-2"></i>
-              <a href="mailto:ipat1080224@gmail.com">ipat1080224@gmail.com</a>
+              <a :href="`mailto:${CONTACT_EMAIL}`">{{ CONTACT_EMAIL }}</a>
             </p>
           </div>
         </div>
@@ -34,4 +34,5 @@
 
 <script setup lang="ts">
 import SectionTitle from '../components/SectionTitle.vue'
+import { CONTACT_EMAIL } from '../../../shared/association'
 </script>

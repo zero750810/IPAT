@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CONTACT_EMAIL } from '../../../shared/association'
 </script>
 
 <template>
@@ -16,7 +17,7 @@
           </p>
           <p class="small mb-0">
             <i class="bi bi-envelope-fill me-1"></i>
-            <a href="mailto:ipat1080224@gmail.com" class="text-white text-decoration-none">ipat1080224@gmail.com</a>
+            <a :href="`mailto:${CONTACT_EMAIL}`" class="text-white text-decoration-none">{{ CONTACT_EMAIL }}</a>
           </p>
         </div>
         <div class="col-md-4 text-center text-md-end">
@@ -34,9 +35,6 @@
             <a href="https://www.instagram.com/ipataiwan/" target="_blank" class="text-white">
               <i class="bi bi-instagram"></i>
             </a>
-            <RouterLink to="/admin" class="text-white" style="opacity: 0;">
-              <i class="bi bi-gear"></i>
-            </RouterLink>
           </div>
         </div>
       </div>

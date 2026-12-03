@@ -5,6 +5,10 @@
       <div class="container">
         <SectionTitle title="最新消息" />
         <LoadingSpinner v-if="loading" />
+        <p v-else-if="loadError" class="text-danger mt-4" role="alert">
+          讀取失敗
+          <button type="button" class="btn btn-sm btn-outline-primary ms-2" @click="load">重試</button>
+        </p>
         <div v-else class="row row-cols-1 row-cols-md-3 g-4 mt-2">
           <div
             v-for="item in newsList"
@@ -99,7 +103,16 @@ function openModal(item: News) {
   showModal.value = true
 }
 
-onMounted(() => {
-  fetchNews()
-})
+const loadError = ref(false)
+
+async function load() {
+  loadError.value = false
+  try {
+    await fetchNews()
+  } catch {
+    loadError.value = true
+  }
+}
+
+onMounted(load)
 </script>

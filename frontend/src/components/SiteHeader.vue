@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 const isNavOpen = ref(false)
+const route = useRoute()
+// 換頁後自動收起手機選單
+watch(() => route.fullPath, () => { isNavOpen.value = false })
 </script>
 
 <template>
