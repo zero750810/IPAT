@@ -118,7 +118,7 @@ export function parseFee(v: unknown): number | null {
 
 const KNOWN_REG_FIELDS = new Set([
   'id', 'courseId', 'name', 'phone', 'email', 'mail', 'participants', 'courseName',
-  'totalFee', 'enrollDate', 'updatetime', 'check_in', 'paid',
+  'totalFee', 'enrollDate', 'updatetime', 'check_in', 'paid', 'status',
 ])
 
 export interface CourseIndex { ids: Set<string>; byTitle: Map<string, string> }
@@ -149,6 +149,8 @@ export function convertRegistration(d: Doc, courses: CourseIndex, now: string, s
     id: d.id, course_id: courseId, name: str(d.name), email: str(d.email || d.mail),
     phone: str(d.phone), participants: int(d.participants) || 1, total_fee: fee ?? 0,
     created_at: created || now, checked_in: d.check_in === true ? 1 : 0, paid: d.paid === true ? 1 : 0,
+    // 舊 status：waitlisted → 候補；accepted、partial、無值 → 正取
+    status: d.status === 'waitlisted' ? 'waitlisted' : 'accepted',
   }
 }
 

@@ -156,6 +156,7 @@
                 <p v-if="course.capacity > 0" class="card-text mb-1">
                   <strong>名額：</strong>{{ course.capacity }} 人
                 </p>
+                <p v-if="isFull(course)" class="card-text mb-1 text-danger">已額滿，可報名候補</p>
               </div>
             </div>
           </div>
@@ -201,6 +202,7 @@
               <div v-if="selectedCourse.capacity > 0" class="col-md-2">
                 <strong>課程人數</strong>
                 <p>{{ selectedCourse.capacity }} 人</p>
+                <p v-if="isFull(selectedCourse)" class="text-danger">已額滿，可報名候補</p>
               </div>
             </div>
             <img v-if="selectedCourse.image_url" :src="selectedCourse.image_url" class="img-fluid mb-3" :alt="selectedCourse.title" />
@@ -232,7 +234,7 @@
               class="btn btn-primary"
               @click="openRegistration"
             >
-              報名課程
+              {{ isFull(selectedCourse) ? '報名候補' : '報名課程' }}
             </button>
           </div>
         </div>
@@ -392,6 +394,10 @@ function calculateFee() {
   if (form.participants < 1) form.participants = 1
 }
 
+function isFull(course: Course) {
+  return course.capacity > 0 && (course.accepted_count ?? 0) >= course.capacity
+}
+
 function openDetail(course: Course) {
   selectedCourse.value = course
   showDetailModal.value = true
@@ -411,7 +417,7 @@ async function handleSubmit() {
   if (!selectedCourse.value) return
   submitting.value = true
   try {
-    await submitRegistration({
+    const result = await submitRegistration({
       course_id: selectedCourse.value.id,
       name: form.name,
       email: form.email,
@@ -419,7 +425,8 @@ async function handleSubmit() {
       participants: form.participants,
       expected_price: selectedCourse.value.price,
     })
-    alert('報名成功！')
+    alert(result.status === 'waitlisted' ? '已額滿，您已列入候補。' : '報名成功！')
+    fetchCourses()
     showRegModal.value = false
   } catch (error) {
     if (error instanceof ApiError && error.code === 'PRICE_CHANGED' &&

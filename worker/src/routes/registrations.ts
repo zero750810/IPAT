@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Env } from '../index'
+import { acceptedCountSql } from '../lib/capacity'
 
 export const registrationsRoutes = new Hono<Env>()
 
@@ -50,17 +51,18 @@ registrationsRoutes.post('/', async (c) => {
     return c.json({ error: '報名金額無效' }, 400)
   }
 
+  // 正取或候補在同一句 SQL 內決定並寫入：剩餘名額夠整組才正取，否則整組候補。
   const id = crypto.randomUUID()
   const result = await c.env.DB.prepare(`
-    INSERT INTO registrations (id, course_id, name, email, phone, participants, total_fee)
-    SELECT ?, c.id, ?, ?, ?, ?, c.price * ?
+    INSERT INTO registrations (id, course_id, name, email, phone, participants, total_fee, status)
+    SELECT ?, c.id, ?, ?, ?, ?, c.price * ?,
+      CASE WHEN c.capacity <= 0 OR ${acceptedCountSql('c')} + ? <= c.capacity
+        THEN 'accepted' ELSE 'waitlisted' END
     FROM courses c
     WHERE c.id = ? AND c.active = 1 AND c.price = ?
-      AND (c.capacity <= 0 OR
-        COALESCE((SELECT SUM(r.participants) FROM registrations r WHERE r.course_id = c.id), 0) + ? <= c.capacity)
   `).bind(
     id, body.name.trim(), body.email || '', body.phone || '', participants, participants,
-    body.course_id, body.expected_price, participants,
+    participants, body.course_id, body.expected_price,
   ).run()
   if (!result.meta.changes) {
     const latest = await c.env.DB.prepare(
@@ -73,8 +75,11 @@ registrationsRoutes.post('/', async (c) => {
         current_price: latest.price,
       }, 409)
     }
-    return c.json({ error: '課程已額滿或已關閉' }, 409)
+    return c.json({ error: '課程不存在或已關閉' }, 409)
   }
 
-  return c.json({ id, total_fee: totalFee, message: '報名成功' }, 201)
+  const saved = await c.env.DB.prepare('SELECT status FROM registrations WHERE id = ?')
+    .bind(id).first<{ status: string }>()
+  const status = saved?.status === 'waitlisted' ? 'waitlisted' : 'accepted'
+  return c.json({ id, total_fee: totalFee, status, message: status === 'waitlisted' ? '已列入候補' : '報名成功' }, 201)
 })

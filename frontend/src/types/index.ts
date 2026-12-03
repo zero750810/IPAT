@@ -17,6 +17,7 @@ export interface Course {
   start_date: string
   end_date: string
   capacity: number
+  accepted_count?: number // 正取人數，公開課程 API 提供
   active: number
   description: string
   urls: string // JSON array string
@@ -57,6 +58,7 @@ export interface Registration {
   total_fee: number
   checked_in: number
   paid: number
+  status: 'accepted' | 'waitlisted'
   created_at: string
 }
 

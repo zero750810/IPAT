@@ -116,7 +116,7 @@ export async function submitRegistration(data: {
   participants?: number
   expected_price: number
 }) {
-  return request<{ id: string; total_fee: number; message: string }>('/api/registrations', {
+  return request<{ id: string; total_fee: number; status: 'accepted' | 'waitlisted'; message: string }>('/api/registrations', {
     method: 'POST',
     body: JSON.stringify(data),
   })
@@ -154,8 +154,8 @@ export function useAdmin() {
     return url
   }
 
-  const setRegistrationStatus = (id: string, status: { checked_in?: boolean; paid?: boolean }) =>
-    request<{ checked_in: number; paid: number }>(`/api/admin/registrations/${id}/status`, {
+  const setRegistrationStatus = (id: string, status: { checked_in?: boolean; paid?: boolean; status?: 'accepted' | 'waitlisted' }) =>
+    request<{ checked_in: number; paid: number; status: 'accepted' | 'waitlisted'; accepted_count: number; capacity: number }>(`/api/admin/registrations/${id}/status`, {
       method: 'PUT',
       body: JSON.stringify(status),
     })

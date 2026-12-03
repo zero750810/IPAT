@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Env } from '../index'
+import { acceptedCountSql } from '../lib/capacity'
 import { authMiddleware, createToken } from '../middleware/auth'
 import { MalformedHashError, verifyPassword } from '../lib/password'
 
@@ -285,25 +286,37 @@ adminRoutes.get('/registrations', async (c) => {
 
 adminRoutes.put('/registrations/:id/status', async (c) => {
   const id = c.req.param('id')
-  const body = await c.req.json<{ checked_in?: unknown; paid?: unknown }>().catch(() => null)
+  const body = await c.req.json<{ checked_in?: unknown; paid?: unknown; status?: unknown }>().catch(() => null)
   if (!body || typeof body !== 'object') return c.json({ error: '請提供狀態' }, 400)
-  const { checked_in, paid } = body
+  const { checked_in, paid, status } = body
   if ((checked_in !== undefined && typeof checked_in !== 'boolean') ||
       (paid !== undefined && typeof paid !== 'boolean') ||
-      (checked_in === undefined && paid === undefined)) {
+      (checked_in === undefined && paid === undefined && status === undefined)) {
     return c.json({ error: '報到與匯款必須為是或否' }, 400)
   }
+  if (status !== undefined && status !== 'accepted' && status !== 'waitlisted') {
+    return c.json({ error: '狀態必須為正取或候補' }, 400)
+  }
 
-  const existing = await c.env.DB.prepare('SELECT checked_in, paid FROM registrations WHERE id = ?')
-    .bind(id).first<{ checked_in: number; paid: number }>()
+  const existing = await c.env.DB.prepare('SELECT checked_in, paid, status, course_id FROM registrations WHERE id = ?')
+    .bind(id).first<{ checked_in: number; paid: number; status: string; course_id: string }>()
   if (!existing) return c.json({ error: '找不到此報名' }, 404)
 
   const nextCheckedIn = checked_in === undefined ? existing.checked_in : (checked_in ? 1 : 0)
   const nextPaid = paid === undefined ? existing.paid : (paid ? 1 : 0)
-  await c.env.DB.prepare('UPDATE registrations SET checked_in = ?, paid = ? WHERE id = ?')
-    .bind(nextCheckedIn, nextPaid, id).run()
+  const nextStatus = status === undefined ? existing.status : status
+  // 改正取時不擋名額（由工作人員決定），回應帶目前人數讓前端提示超額
+  await c.env.DB.prepare('UPDATE registrations SET checked_in = ?, paid = ?, status = ? WHERE id = ?')
+    .bind(nextCheckedIn, nextPaid, nextStatus, id).run()
 
-  return c.json({ checked_in: nextCheckedIn, paid: nextPaid })
+  const course = await c.env.DB.prepare(
+    `SELECT c.capacity, ${acceptedCountSql('c')} AS accepted_count FROM courses c WHERE c.id = ?`
+  ).bind(existing.course_id).first<{ capacity: number; accepted_count: number }>()
+
+  return c.json({
+    checked_in: nextCheckedIn, paid: nextPaid, status: nextStatus,
+    accepted_count: course?.accepted_count ?? 0, capacity: course?.capacity ?? 0,
+  })
 })
 
 adminRoutes.delete('/registrations/:id', async (c) => {

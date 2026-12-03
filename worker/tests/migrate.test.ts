@@ -47,6 +47,17 @@ test('成員排序：職稱順序，同順位依姓名；tag 字串包成陣列'
   assert.equal(rows[3].tags, '[]')
 })
 
+test('報名 status：waitlisted 候補，accepted/partial/無值 正取，且不算未對照欄位', () => {
+  const s = newStats()
+  const idx = courseIndex([{ id: 'c1', title: 'A' }])
+  const st = (status?: unknown) => convertRegistration({ id: 'r', courseId: 'c1', totalFee: 'NT$0', status }, idx, NOW, s).status
+  assert.equal(st('waitlisted'), 'waitlisted')
+  assert.equal(st('accepted'), 'accepted')
+  assert.equal(st('partial'), 'accepted')
+  assert.equal(st(undefined), 'accepted')
+  assert.equal(s.unmappedRegistrationFields.size, 0)
+})
+
 test('報名：費用字串、報到匯款、email/mail、孤兒與未對照欄位', () => {
   const s = newStats()
   const r = convertRegistration(
