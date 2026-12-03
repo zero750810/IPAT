@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { importSql, type FirebaseExport } from './sql'
+import { hashConfigMatches, importSql, type FirebaseExport } from './sql'
 
 const args = process.argv.slice(2)
 const file = args[args.indexOf('--file') + 1]
@@ -20,7 +20,7 @@ const data = JSON.parse(readFileSync(file, 'utf8')) as FirebaseExport
 const toml = readFileSync(join(import.meta.dirname, '..', '..', 'wrangler.toml'), 'utf8')
 const cfg = (k: string) => Number(new RegExp(`^${k}\\s*=\\s*"?(\\d+)"?`, 'm').exec(toml)?.[1])
 const hc = data.hashConfig
-if (hc && (hc.rounds !== cfg('FIREBASE_SCRYPT_ROUNDS') || (hc.memCost ?? hc.mem_cost) !== cfg('FIREBASE_SCRYPT_MEM_COST'))) {
+if (!hashConfigMatches(hc, cfg('FIREBASE_SCRYPT_ROUNDS'), cfg('FIREBASE_SCRYPT_MEM_COST'))) {
   console.error('帳號檔的 rounds／memCost 與 wrangler.toml 不一致，已中止')
   process.exit(1)
 }

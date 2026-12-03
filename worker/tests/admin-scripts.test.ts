@@ -1,7 +1,7 @@
 // 匯入與重設密碼指令產生的 SQL：在真實 SQLite（套 migrations）上執行驗證。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { importSql, upsertPasswordSql } from '../scripts/admin/sql'
+import { hashConfigMatches, importSql, upsertPasswordSql } from '../scripts/admin/sql'
 import { createDb } from './helpers'
 
 const now = '2026-12-03T00:00:00.000Z'
@@ -55,4 +55,23 @@ test('set-password SQL adds a new login name and overwrites an existing one (inc
     ['new@example.test', 'pbkdf2-sha256$one', 'pbkdf2', null],
   ])
   assert.throws(() => upsertPasswordSql('  ', 'x', now))
+})
+
+test('雜湊參數一致性：接受 Identity Toolkit 的 memoryCost 與 CLI 的 memCost，不一致就擋', () => {
+  assert.equal(hashConfigMatches({ rounds: 8, memoryCost: 14 }, 8, 14), true)
+  assert.equal(hashConfigMatches({ rounds: 8, memCost: 14 }, 8, 14), true)
+  assert.equal(hashConfigMatches({ rounds: 8, memoryCost: 13 }, 8, 14), false)
+  assert.equal(hashConfigMatches({ rounds: 9, memoryCost: 14 }, 8, 14), false)
+  assert.equal(hashConfigMatches({ rounds: 8 }, 8, 14), false)
+  assert.equal(hashConfigMatches(undefined, 8, 14), true)
+})
+
+test('匯入接受網址版 base64（Identity Toolkit 匯出），存成標準版', () => {
+  const { sql, imported, skipped } = importSql(
+    { users: [{ email: 'U@Test.com', passwordHash: 'ab-_cd==', salt: 'x_y-zw==' }] },
+    '2026-12-03T00:00:00.000Z'
+  )
+  assert.equal(imported, 1)
+  assert.equal(skipped, 0)
+  assert.ok(sql.includes("'ab+/cd=='") && sql.includes("'x/y+zw=='"), sql)
 })
