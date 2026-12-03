@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { Env } from '../index'
 import { acceptedCountSql } from '../lib/capacity'
+import { isCourseEnded } from '../../../shared/course-time'
 
 export const registrationsRoutes = new Hono<Env>()
 
@@ -31,11 +32,16 @@ registrationsRoutes.post('/', async (c) => {
 
   // 檢查課程是否存在且開放
   const course = await c.env.DB.prepare(
-    'SELECT id, capacity, price FROM courses WHERE id = ? AND active = 1'
-  ).bind(body.course_id).first<{ id: string; capacity: number; price: number }>()
+    'SELECT id, capacity, price, start_date FROM courses WHERE id = ? AND active = 1'
+  ).bind(body.course_id).first<{ id: string; capacity: number; price: number; start_date: string }>()
 
   if (!course) {
     return c.json({ error: '課程不存在或已關閉' }, 404)
+  }
+
+  // 開課時間已過就不收報名（時間字串是台灣時間，規則見 shared/course-time.ts）
+  if (isCourseEnded(course.start_date)) {
+    return c.json({ error: '課程已結束，無法報名', code: 'COURSE_ENDED' }, 409)
   }
 
   if (course.price !== body.expected_price) {

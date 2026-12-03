@@ -3,6 +3,7 @@ import type { Env } from '../index'
 import { acceptedCountSql } from '../lib/capacity'
 import { authMiddleware, createToken } from '../middleware/auth'
 import { MalformedHashError, verifyPassword } from '../lib/password'
+import { isEndBeforeStart } from '../../../shared/course-time'
 
 export const adminRoutes = new Hono<Env>()
 
@@ -41,7 +42,7 @@ adminRoutes.post('/login', async (c) => {
 // 以下所有路由需要驗證
 adminRoutes.use('/*', authMiddleware)
 
-// ===== 新聞 CRUD =====
+// ===== 最新消息 CRUD =====
 adminRoutes.get('/news', async (c) => {
   const { results } = await c.env.DB.prepare(
     'SELECT * FROM news ORDER BY updated_at DESC'
@@ -68,7 +69,7 @@ adminRoutes.put('/news/:id', async (c) => {
   const now = new Date().toISOString()
 
   const existing = await c.env.DB.prepare('SELECT * FROM news WHERE id = ?').bind(id).first()
-  if (!existing) return c.json({ error: '找不到此新聞' }, 404)
+  if (!existing) return c.json({ error: '找不到此消息' }, 404)
 
   await c.env.DB.prepare(
     'UPDATE news SET title = ?, content = ?, urls = ?, image_url = ?, updated_at = ? WHERE id = ?'
@@ -91,6 +92,8 @@ adminRoutes.delete('/news/:id', async (c) => {
 })
 
 // ===== 課程 CRUD =====
+const END_BEFORE_START = '結束時間不可早於開始時間'
+
 adminRoutes.get('/courses', async (c) => {
   const { results } = await c.env.DB.prepare(
     'SELECT * FROM courses ORDER BY updated_at DESC'
@@ -105,6 +108,7 @@ adminRoutes.post('/courses', async (c) => {
     active?: boolean; description?: string; urls?: string[] | string; image_url?: string
   }>()
   if (!body.title) return c.json({ error: '標題為必填' }, 400)
+  if (isEndBeforeStart(body.start_date, body.end_date)) return c.json({ error: END_BEFORE_START }, 400)
 
   const id = crypto.randomUUID()
   const now = new Date().toISOString()
@@ -132,6 +136,10 @@ adminRoutes.put('/courses/:id', async (c) => {
 
   const existing = await c.env.DB.prepare('SELECT * FROM courses WHERE id = ?').bind(id).first()
   if (!existing) return c.json({ error: '找不到此課程' }, 404)
+  if (isEndBeforeStart(
+    body.start_date ?? (existing.start_date as string),
+    body.end_date ?? (existing.end_date as string),
+  )) return c.json({ error: END_BEFORE_START }, 400)
 
   await c.env.DB.prepare(
     `UPDATE courses SET title = ?, teacher = ?, location = ?, price = ?, start_date = ?, end_date = ?,

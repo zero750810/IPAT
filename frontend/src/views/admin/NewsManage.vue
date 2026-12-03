@@ -11,6 +11,7 @@ const search = ref('')
 const showModal = ref(false)
 const editingItem = ref<Partial<News>>({})
 const loading = ref(true)
+const loadError = ref('')
 
 const filteredItems = computed(() => {
   if (!search.value) return items.value
@@ -19,10 +20,11 @@ const filteredItems = computed(() => {
 })
 
 const fetchData = async () => {
+  loadError.value = ''
   try {
     items.value = await getAll<News>('news')
   } catch (e: any) {
-    alert('載入失敗：' + (e.message || '未知錯誤'))
+    loadError.value = '讀取失敗：' + (e.message || '未知錯誤')
   } finally {
     loading.value = false
   }
@@ -70,8 +72,8 @@ onMounted(fetchData)
 <template>
   <div>
     <div class="d-flex justify-content-between align-items-center mb-4">
-      <h2>新聞管理</h2>
-      <button class="btn btn-primary" @click="openCreate">新增新聞</button>
+      <h2>最新消息</h2>
+      <button class="btn btn-primary" @click="openCreate">新增消息</button>
     </div>
 
     <div class="mb-3">
@@ -80,6 +82,10 @@ onMounted(fetchData)
 
     <div v-if="loading" class="text-center py-5">
       <div class="spinner-border" role="status"></div>
+    </div>
+    <div v-else-if="loadError" class="alert alert-danger d-flex align-items-center justify-content-between" role="alert">
+      <span>{{ loadError }}</span>
+      <button type="button" class="btn btn-sm btn-outline-danger" @click="fetchData">重試</button>
     </div>
     <div v-else class="table-responsive">
       <table class="table table-hover">
@@ -111,7 +117,7 @@ onMounted(fetchData)
       <div class="modal-dialog">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title">{{ editingItem.id ? '編輯新聞' : '新增新聞' }}</h5>
+            <h5 class="modal-title">{{ editingItem.id ? '編輯消息' : '新增消息' }}</h5>
             <button type="button" class="btn-close" @click="showModal = false"></button>
           </div>
           <form @submit.prevent="handleSave">

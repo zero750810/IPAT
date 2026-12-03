@@ -14,6 +14,7 @@ const search = ref('')
 const showModal = ref(false)
 const editingItem = ref<Partial<Omit<Member, 'tags'>> & { tags?: string; tagsInput?: string }>({})
 const loading = ref(true)
+const loadError = ref('')
 
 const filteredItems = computed(() => {
   if (!search.value) return items.value
@@ -33,10 +34,11 @@ const parseTags = (tags: string | string[] | undefined): string => {
 }
 
 const fetchData = async () => {
+  loadError.value = ''
   try {
     items.value = await getAll<Member>('members')
   } catch (e: any) {
-    alert('載入失敗：' + (e.message || '未知錯誤'))
+    loadError.value = '讀取失敗：' + (e.message || '未知錯誤')
   } finally {
     loading.value = false
   }
@@ -105,6 +107,10 @@ onMounted(fetchData)
 
     <div v-if="loading" class="text-center py-5">
       <div class="spinner-border" role="status"></div>
+    </div>
+    <div v-else-if="loadError" class="alert alert-danger d-flex align-items-center justify-content-between" role="alert">
+      <span>{{ loadError }}</span>
+      <button type="button" class="btn btn-sm btn-outline-danger" @click="fetchData">重試</button>
     </div>
     <div v-else class="table-responsive">
       <table class="table table-hover">

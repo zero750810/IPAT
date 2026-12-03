@@ -84,7 +84,7 @@
             >
               <div class="accordion-body">
                 <ol>
-                  <li>報名時請以ATM轉帳<br>戶名:國際遊戲協會台灣分會<br>銀行代號： 007<br>帳號：17610028630<br>轉帳後請來電告知您的大名及帳號後5碼。</li>
+                  <li>報名時請以ATM轉帳<br>戶名：{{ BANK.accountName }}<br>銀行代號：{{ BANK.bankCode }}<br>帳號：{{ BANK.accountNumber }}<br>轉帳後請 Email 告知姓名與帳號後 5 碼：<a :href="`mailto:${CONTACT_EMAIL}`">{{ CONTACT_EMAIL }}</a></li>
                   <li>開課前二週取消上課退費者，退還已繳費用95%。開課前一週取消上課退費者，退還已繳費用75%。開課前5日內因須於課前備妥材料恕不退費。</li>
                   <li>無論退費原因為何，退費時，本會將扣除應退費總金額2%之ATM轉帳手續費。</li>
                   <li>請學員妥慎保管ATM轉帳繳費明細正本，必要時，憑正本辦理退費。</li>
@@ -130,6 +130,11 @@
       <div class="container">
         <SectionTitle title="最新課程" />
         <LoadingSpinner v-if="loading" />
+        <p v-else-if="loadError" class="text-danger mt-4" role="alert">
+          {{ loadError }}
+          <button type="button" class="btn btn-sm btn-outline-primary ms-2" @click="load">重試</button>
+        </p>
+        <p v-else-if="activeCourses.length === 0" class="text-muted mt-4">目前沒有開放的課程</p>
         <div v-else class="row mt-4">
           <div
             v-for="course in activeCourses"
@@ -138,6 +143,7 @@
           >
             <div
               class="card h-100"
+              :class="{ 'opacity-75': ended(course) }"
               style="cursor: pointer"
               @click="openDetail(course)"
             >
@@ -156,7 +162,18 @@
                 <p v-if="course.capacity > 0" class="card-text mb-1">
                   <strong>名額：</strong>{{ course.capacity }} 人
                 </p>
-                <p v-if="isFull(course)" class="card-text mb-1 text-danger">已額滿，可報名候補</p>
+                <p v-if="!ended(course) && isFull(course)" class="card-text mb-1 text-danger">已額滿，可報名候補</p>
+                <div class="mt-auto pt-2">
+                  <span v-if="ended(course)" class="badge bg-secondary">已結束</span>
+                  <button
+                    v-else
+                    type="button"
+                    class="btn btn-primary w-100"
+                    @click.stop="openRegistration(course)"
+                  >
+                    {{ isFull(course) ? '報名候補' : '報名' }}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -202,7 +219,7 @@
               <div v-if="selectedCourse.capacity > 0" class="col-md-2">
                 <strong>課程人數</strong>
                 <p>{{ selectedCourse.capacity }} 人</p>
-                <p v-if="isFull(selectedCourse)" class="text-danger">已額滿，可報名候補</p>
+                <p v-if="!ended(selectedCourse) && isFull(selectedCourse)" class="text-danger">已額滿，可報名候補</p>
               </div>
             </div>
             <img v-if="selectedCourse.image_url" :src="selectedCourse.image_url" class="img-fluid mb-3" :alt="selectedCourse.title" />
@@ -229,10 +246,12 @@
             >
               關閉
             </button>
+            <span v-if="ended(selectedCourse)" class="badge bg-secondary">已結束</span>
             <button
+              v-else
               type="button"
               class="btn btn-primary"
-              @click="openRegistration"
+              @click="openRegistration(selectedCourse)"
             >
               {{ isFull(selectedCourse) ? '報名候補' : '報名課程' }}
             </button>
@@ -252,15 +271,34 @@
       <div class="modal-dialog">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title">報名：{{ selectedCourse.title }}</h5>
+            <h5 class="modal-title">{{ result ? (result.status === 'waitlisted' ? '已列入候補' : '報名成功') : `報名：${selectedCourse.title}` }}</h5>
             <button
               type="button"
               class="btn-close"
               @click="showRegModal = false"
             ></button>
           </div>
-          <div class="modal-body">
+          <div v-if="result" class="modal-body">
+            <p class="mb-1"><strong>{{ selectedCourse.title }}</strong></p>
+            <p class="mb-1">{{ result.status === 'waitlisted' ? '候補' : '正取' }}，{{ result.participants }} 人</p>
+            <p class="mb-3">金額：NT$ {{ result.total_fee }}</p>
+            <div v-if="result.status === 'waitlisted'" class="alert alert-info mb-0">
+              目前額滿，已列入候補。有名額時會再與您聯絡。
+            </div>
+            <div v-else-if="result.total_fee > 0" class="alert alert-success mb-0">
+              <p class="mb-1"><strong>請轉帳</strong></p>
+              <p class="mb-1">戶名：{{ BANK.accountName }}</p>
+              <p class="mb-1">銀行代號：{{ BANK.bankCode }}</p>
+              <p class="mb-2">帳號：{{ BANK.accountNumber }}</p>
+              <p class="mb-0">轉帳後請 Email 告知姓名與帳號後 5 碼：<a :href="`mailto:${CONTACT_EMAIL}`">{{ CONTACT_EMAIL }}</a></p>
+            </div>
+          </div>
+          <div v-if="result" class="modal-footer">
+            <button type="button" class="btn btn-primary" @click="showRegModal = false">關閉</button>
+          </div>
+          <div v-else class="modal-body">
             <form @submit.prevent="handleSubmit">
+              <div v-if="errorNotice" class="alert alert-danger" role="alert">{{ errorNotice }}</div>
               <div v-if="priceNotice" class="alert alert-warning" role="alert">{{ priceNotice }}</div>
               <input type="hidden" :value="selectedCourse.id" />
               <input type="hidden" :value="selectedCourse.title" />
@@ -337,6 +375,8 @@ import { ApiError, useCourses, submitRegistration } from '../composables/useApi'
 import SectionTitle from '../components/SectionTitle.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
 import type { Course } from '../types'
+import { BANK, CONTACT_EMAIL } from '../constants/bank'
+import { isCourseEnded, parseCourseTime, taipeiParts } from '../../../shared/course-time'
 
 const { courses, loading, fetchCourses } = useCourses()
 const selectedCourse = ref<Course | null>(null)
@@ -344,6 +384,9 @@ const showDetailModal = ref(false)
 const showRegModal = ref(false)
 const submitting = ref(false)
 const priceNotice = ref('')
+const errorNotice = ref('')
+const loadError = ref('')
+const result = ref<{ status: 'accepted' | 'waitlisted'; total_fee: number; participants: number } | null>(null)
 
 const form = reactive({
   name: '',
@@ -352,7 +395,13 @@ const form = reactive({
   participants: 1,
 })
 
-const activeCourses = computed(() => courses.value.filter((c) => c.active !== 0))
+const ended = (course: Course) => isCourseEnded(course.start_date)
+
+// 開放中的在前、已結束的在後，各組內維持 API 原順序
+const activeCourses = computed(() => {
+  const list = courses.value.filter((c) => c.active !== 0)
+  return [...list.filter((c) => !ended(c)), ...list.filter(ended)]
+})
 
 const parsedUrls = computed(() => {
   if (!selectedCourse.value?.urls) return []
@@ -376,17 +425,15 @@ const calculatedFee = computed(() => {
 })
 
 function formatCourseTime(startDate: string, endDate: string): string {
-  const start = new Date(startDate)
-  const end = new Date(endDate)
-  const fmtDate = (d: Date) =>
-    `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`
-  const fmtTime = (d: Date) =>
-    `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-  const sameDay =
-    start.getFullYear() === end.getFullYear() &&
-    start.getMonth() === end.getMonth() &&
-    start.getDate() === end.getDate()
-  if (sameDay) return `${fmtDate(start)} ${fmtTime(start)}~${fmtTime(end)}`
+  const startMs = parseCourseTime(startDate)
+  if (startMs === null) return ''
+  const start = taipeiParts(startMs)
+  const endMs = parseCourseTime(endDate)
+  const fmtDate = (p: ReturnType<typeof taipeiParts>) => `${p.y}/${p.m}/${p.d}`
+  const fmtTime = (p: ReturnType<typeof taipeiParts>) => `${p.hh}:${p.mm}`
+  if (endMs === null) return `${fmtDate(start)} ${fmtTime(start)}`
+  const end = taipeiParts(endMs)
+  if (fmtDate(start) === fmtDate(end)) return `${fmtDate(start)} ${fmtTime(start)}~${fmtTime(end)}`
   return `${fmtDate(start)} ${fmtTime(start)}~${fmtDate(end)} ${fmtTime(end)}`
 }
 
@@ -403,8 +450,11 @@ function openDetail(course: Course) {
   showDetailModal.value = true
 }
 
-function openRegistration() {
+function openRegistration(course: Course) {
+  selectedCourse.value = course
   showDetailModal.value = false
+  result.value = null
+  errorNotice.value = ''
   form.name = ''
   form.email = ''
   form.phone = ''
@@ -416,8 +466,9 @@ function openRegistration() {
 async function handleSubmit() {
   if (!selectedCourse.value) return
   submitting.value = true
+  errorNotice.value = ''
   try {
-    const result = await submitRegistration({
+    const res = await submitRegistration({
       course_id: selectedCourse.value.id,
       name: form.name,
       email: form.email,
@@ -425,23 +476,29 @@ async function handleSubmit() {
       participants: form.participants,
       expected_price: selectedCourse.value.price,
     })
-    alert(result.status === 'waitlisted' ? '已額滿，您已列入候補。' : '報名成功！')
-    fetchCourses()
-    showRegModal.value = false
+    result.value = { status: res.status, total_fee: res.total_fee, participants: form.participants }
+    load()
   } catch (error) {
     if (error instanceof ApiError && error.code === 'PRICE_CHANGED' &&
         Number.isSafeInteger(error.currentPrice) && error.currentPrice! >= 0 && selectedCourse.value) {
       selectedCourse.value = { ...selectedCourse.value, price: error.currentPrice! }
       priceNotice.value = `課程價格已改為 NT$ ${error.currentPrice}，目前費用為 NT$ ${calculatedFee.value}。請確認後重新送出。`
     } else {
-      alert(error instanceof Error ? error.message : '報名失敗，請稍後再試。')
+      errorNotice.value = error instanceof Error ? error.message : '報名失敗，請稍後再試。'
     }
   } finally {
     submitting.value = false
   }
 }
 
-onMounted(() => {
-  fetchCourses()
-})
+async function load() {
+  loadError.value = ''
+  try {
+    await fetchCourses()
+  } catch {
+    loadError.value = '讀取失敗，請重新整理'
+  }
+}
+
+onMounted(load)
 </script>

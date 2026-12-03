@@ -5,6 +5,10 @@
       <div class="container">
         <SectionTitle title="成員介紹" />
         <LoadingSpinner v-if="loading" />
+        <p v-else-if="loadError" class="text-danger mt-4" role="alert">
+          {{ loadError }}
+          <button type="button" class="btn btn-sm btn-outline-primary ms-2" @click="load">重試</button>
+        </p>
         <div v-else class="row mt-4">
           <div
             v-for="member in sortedMembers"
@@ -16,8 +20,7 @@
                 <div class="col-md-1"></div>
                 <div class="col-md-3">
                   <img
-                    v-show="!imageErrors.has(member.id)"
-                    :src="member.image_url || `/images/member/${member.id}.webp`"
+                    :src="imageErrors.has(member.id) || !member.image_url ? FALLBACK_IMAGE : member.image_url"
                     class="img-fluid rounded-start"
                     :alt="member.name"
                     @error="onImageError(member.id)"
@@ -59,6 +62,8 @@ import SectionTitle from '../components/SectionTitle.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
 
 const { members, loading, fetchMembers } = useMembers()
+const FALLBACK_IMAGE = '/img/logo-150x150.jpeg'
+const loadError = ref('')
 const imageErrors = ref<Set<string>>(new Set())
 
 const positionPriority: Record<string, number> = {
@@ -112,11 +117,19 @@ const sortedMembers = computed(() => {
 })
 
 function onImageError(id: string) {
+  if (imageErrors.value.has(id)) return
   imageErrors.value.add(id)
   imageErrors.value = new Set(imageErrors.value)
 }
 
-onMounted(() => {
-  fetchMembers()
-})
+async function load() {
+  loadError.value = ''
+  try {
+    await fetchMembers()
+  } catch {
+    loadError.value = '讀取失敗，請重新整理'
+  }
+}
+
+onMounted(load)
 </script>

@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useAdmin } from '../../composables/useApi'
 import ImageUploadField from '../../components/ImageUploadField.vue'
+import { isEndBeforeStart } from '../../../../shared/course-time'
 import type { Course } from '../../types'
 
 const { getAll, create, update, remove } = useAdmin()
@@ -11,6 +12,7 @@ const search = ref('')
 const showModal = ref(false)
 const editingItem = ref<Partial<Course>>({})
 const loading = ref(true)
+const loadError = ref('')
 
 const filteredItems = computed(() => {
   if (!search.value) return items.value
@@ -21,10 +23,11 @@ const filteredItems = computed(() => {
 })
 
 const fetchData = async () => {
+  loadError.value = ''
   try {
     items.value = await getAll<Course>('courses')
   } catch (e: any) {
-    alert('載入失敗：' + (e.message || '未知錯誤'))
+    loadError.value = '讀取失敗：' + (e.message || '未知錯誤')
   } finally {
     loading.value = false
   }
@@ -52,6 +55,10 @@ const openEdit = (item: Course) => {
 }
 
 const handleSave = async () => {
+  if (isEndBeforeStart(editingItem.value.start_date, editingItem.value.end_date)) {
+    alert('結束時間不可早於開始時間')
+    return
+  }
   try {
     if (editingItem.value.id) {
       await update<Course>('courses', editingItem.value.id, editingItem.value)
@@ -91,6 +98,10 @@ onMounted(fetchData)
 
     <div v-if="loading" class="text-center py-5">
       <div class="spinner-border" role="status"></div>
+    </div>
+    <div v-else-if="loadError" class="alert alert-danger d-flex align-items-center justify-content-between" role="alert">
+      <span>{{ loadError }}</span>
+      <button type="button" class="btn btn-sm btn-outline-danger" @click="fetchData">重試</button>
     </div>
     <div v-else class="table-responsive">
       <table class="table table-hover">

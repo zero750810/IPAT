@@ -12,6 +12,14 @@ const search = ref('')
 const statusFilter = ref<'' | 'accepted' | 'waitlisted'>('')
 const notice = ref('')
 const loading = ref(true)
+const saved = ref('')
+let savedTimer: ReturnType<typeof setTimeout> | undefined
+const markSaved = (key: string) => {
+  saved.value = key
+  clearTimeout(savedTimer)
+  savedTimer = setTimeout(() => { saved.value = '' }, 2000)
+}
+const loadError = ref('')
 
 const filteredItems = computed(() => {
   const byStatus = statusFilter.value
@@ -41,12 +49,13 @@ const totals = computed(() => {
 })
 
 const fetchData = async () => {
+  loadError.value = ''
   loading.value = true
   try {
     const query = courseId.value ? `?course_id=${encodeURIComponent(courseId.value)}` : ''
     items.value = await getAll<Registration>('registrations', query)
   } catch (e: any) {
-    alert('載入失敗：' + (e.message || '未知錯誤'))
+    loadError.value = '讀取失敗：' + (e.message || '未知錯誤')
   } finally {
     loading.value = false
   }
@@ -55,8 +64,9 @@ const fetchData = async () => {
 const fetchCourses = async () => {
   try {
     courses.value = await getAll<Course>('courses')
-  } catch (e: any) {
-    alert('載入課程失敗：' + (e.message || '未知錯誤'))
+  } catch {
+    // 篩選選單讀不到就只留「全部課程」；名單本身的讀取錯誤已在頁面顯示
+    courses.value = []
   }
 }
 
@@ -65,6 +75,7 @@ const toggle = async (item: Registration, field: 'checked_in' | 'paid') => {
     const next = await setRegistrationStatus(item.id, { [field]: !item[field] })
     item.checked_in = next.checked_in
     item.paid = next.paid
+    markSaved(`${item.id}:${field}`)
   } catch (e: any) {
     alert('更新失敗：' + (e.message || '未知錯誤'))
   }
@@ -75,6 +86,7 @@ const toggleStatus = async (item: Registration) => {
   try {
     const next = await setRegistrationStatus(item.id, { status: target })
     item.status = next.status
+    markSaved(`${item.id}:status`)
     notice.value = next.status === 'accepted' && next.capacity > 0 && next.accepted_count > next.capacity
       ? `已超出名額（${next.accepted_count}/${next.capacity}）`
       : ''
@@ -126,13 +138,17 @@ onMounted(() => {
       </div>
     </div>
 
-    <p class="text-muted mb-1">
+    <p v-if="!loadError" class="text-muted mb-1">
       正取 {{ totals.acceptedCount }} 筆 {{ totals.acceptedPeople }} 人，候補 {{ totals.waitlistedCount }} 筆 {{ totals.waitlistedPeople }} 人，正取金額 NT$ {{ totals.fee }}
     </p>
     <p v-if="notice" class="text-danger" role="alert">{{ notice }}</p>
 
     <div v-if="loading" class="text-center py-5">
       <div class="spinner-border" role="status"></div>
+    </div>
+    <div v-else-if="loadError" class="alert alert-danger d-flex align-items-center justify-content-between" role="alert">
+      <span>{{ loadError }}</span>
+      <button type="button" class="btn btn-sm btn-outline-danger" @click="fetchData">重試</button>
     </div>
     <div v-else class="table-responsive">
       <table class="table table-hover align-middle">
@@ -162,22 +178,28 @@ onMounted(() => {
             <td>
               <button
                 :class="['btn btn-sm text-nowrap', item.status === 'waitlisted' ? 'btn-warning' : 'btn-outline-success']"
+                style="cursor: pointer"
                 :title="item.status === 'waitlisted' ? '改為正取' : '改為候補'"
                 @click="toggleStatus(item)"
               >{{ item.status === 'waitlisted' ? '候補' : '正取' }}</button>
+              <small v-if="saved === `${item.id}:status`" class="text-success ms-1">已儲存</small>
             </td>
             <td>{{ formatDate(item.created_at) }}</td>
             <td>
               <button
                 :class="['btn btn-sm text-nowrap', item.checked_in ? 'btn-success' : 'btn-outline-secondary']"
+                style="cursor: pointer"
                 @click="toggle(item, 'checked_in')"
               >{{ item.checked_in ? '已報到' : '未報到' }}</button>
+              <small v-if="saved === `${item.id}:checked_in`" class="text-success ms-1">已儲存</small>
             </td>
             <td>
               <button
                 :class="['btn btn-sm text-nowrap', item.paid ? 'btn-success' : 'btn-outline-secondary']"
+                style="cursor: pointer"
                 @click="toggle(item, 'paid')"
               >{{ item.paid ? '已匯款' : '未匯款' }}</button>
+              <small v-if="saved === `${item.id}:paid`" class="text-success ms-1">已儲存</small>
             </td>
             <td>
               <button class="btn btn-sm btn-outline-danger" @click="handleDelete(item)">刪除</button>
