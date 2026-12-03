@@ -2,11 +2,16 @@ import { Hono } from 'hono'
 import type { Env } from '../index'
 import { acceptedCountSql } from '../lib/capacity'
 import { authMiddleware, createToken } from '../middleware/auth'
-import { authenticateAdmin } from '../lib/admin-auth'
+import { authenticateAdmin, normalizeLoginName } from '../lib/admin-auth'
+import { hashPassword } from '../lib/password'
 import { sendConfirmation, sendDueReminders } from '../lib/notify'
+import { deleteImageIfUnused, sniffImageType } from '../lib/images'
+import { cleanRequiredText, isOptionalNonNegativeInt, NUMBER_ERROR } from '../lib/validate'
 import { isEndBeforeStart } from '../../../shared/course-time'
 
 export const adminRoutes = new Hono<Env>()
+
+const MIN_PASSWORD_LENGTH = 8 // 與 scripts/admin/set-password.ts 相同
 
 // urls 欄位存成 JSON 字串；前端編輯時會把原本的字串原樣送回，不能再包一層
 function encodeList(value: string[] | string | undefined): string {
@@ -16,6 +21,13 @@ function encodeList(value: string[] | string | undefined): string {
 
 // 登入
 adminRoutes.post('/login', async (c) => {
+  // 登入限次（ZER-1694）：同一個 IP 每 60 秒最多 5 次
+  const limiter = c.env.LOGIN_LIMITER
+  if (limiter) {
+    const { success } = await limiter.limit({ key: c.req.header('CF-Connecting-IP') ?? 'unknown' })
+    if (!success) return c.json({ error: '嘗試太多次，請一分鐘後再試' }, 429)
+  }
+
   const body = await c.req.json<{ username?: string; password?: string }>().catch(() => ({}) as { username?: string; password?: string })
 
   const result = await authenticateAdmin(c.env, body.username, body.password)
@@ -34,6 +46,28 @@ adminRoutes.post('/login', async (c) => {
 // 以下所有路由需要驗證
 adminRoutes.use('/*', authMiddleware)
 
+// 變更自己的密碼（ZER-1694）：舊密碼驗證過才改
+adminRoutes.post('/password', async (c) => {
+  const body = await c.req.json<{ current_password?: unknown; new_password?: unknown }>()
+    .catch(() => ({}) as { current_password?: unknown; new_password?: unknown })
+  const loginName = normalizeLoginName((c.get('user' as never) as { username?: unknown } | undefined)?.username)
+  if (!loginName) return c.json({ error: '未授權' }, 401)
+
+  if (typeof body.new_password !== 'string' || body.new_password.length < MIN_PASSWORD_LENGTH) {
+    return c.json({ error: `新密碼至少 ${MIN_PASSWORD_LENGTH} 字元` }, 400)
+  }
+  const check = await authenticateAdmin(c.env, loginName, body.current_password)
+  if (!check.ok) {
+    if (check.reason === 'misconfigured') return c.json({ error: '後台密碼尚未安全設定' }, 503)
+    return c.json({ error: '目前的密碼不對' }, 400)
+  }
+
+  await c.env.DB.prepare(
+    `UPDATE admins SET password_hash = ?, hash_type = 'pbkdf2', firebase_salt = NULL WHERE email = ?`
+  ).bind(await hashPassword(body.new_password), loginName).run()
+  return c.json({ message: '密碼已變更' })
+})
+
 // ===== 最新消息 CRUD =====
 adminRoutes.get('/news', async (c) => {
   const { results } = await c.env.DB.prepare(
@@ -44,13 +78,14 @@ adminRoutes.get('/news', async (c) => {
 
 adminRoutes.post('/news', async (c) => {
   const body = await c.req.json<{ title: string; content?: string; urls?: string[] | string; image_url?: string }>()
-  if (!body.title) return c.json({ error: '標題為必填' }, 400)
+  const title = cleanRequiredText(body.title)
+  if (!title) return c.json({ error: '標題為必填' }, 400)
 
   const id = crypto.randomUUID()
   const now = new Date().toISOString()
   await c.env.DB.prepare(
     'INSERT INTO news (id, title, content, urls, image_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-  ).bind(id, body.title, body.content || '', encodeList(body.urls), body.image_url || '', now, now).run()
+  ).bind(id, title, body.content || '', encodeList(body.urls), body.image_url || '', now, now).run()
 
   return c.json({ id }, 201)
 })
@@ -62,24 +97,30 @@ adminRoutes.put('/news/:id', async (c) => {
 
   const existing = await c.env.DB.prepare('SELECT * FROM news WHERE id = ?').bind(id).first()
   if (!existing) return c.json({ error: '找不到此消息' }, 404)
+  const title = body.title === undefined ? (existing.title as string) : cleanRequiredText(body.title)
+  if (!title) return c.json({ error: '標題為必填' }, 400)
 
+  const imageUrl = body.image_url ?? existing.image_url
   await c.env.DB.prepare(
     'UPDATE news SET title = ?, content = ?, urls = ?, image_url = ?, updated_at = ? WHERE id = ?'
   ).bind(
-    body.title ?? existing.title,
+    title,
     body.content ?? existing.content,
     body.urls !== undefined ? encodeList(body.urls) : (existing.urls as string),
-    body.image_url ?? existing.image_url,
+    imageUrl,
     now,
     id
   ).run()
+  if (imageUrl !== existing.image_url) await deleteImageIfUnused(c.env, existing.image_url)
 
   return c.json({ message: '更新成功' })
 })
 
 adminRoutes.delete('/news/:id', async (c) => {
   const id = c.req.param('id')
+  const existing = await c.env.DB.prepare('SELECT image_url FROM news WHERE id = ?').bind(id).first<{ image_url: string }>()
   await c.env.DB.prepare('DELETE FROM news WHERE id = ?').bind(id).run()
+  await deleteImageIfUnused(c.env, existing?.image_url)
   return c.json({ message: '刪除成功' })
 })
 
@@ -99,7 +140,11 @@ adminRoutes.post('/courses', async (c) => {
     start_date?: string; end_date?: string; capacity?: number
     active?: boolean; description?: string; urls?: string[] | string; image_url?: string
   }>()
-  if (!body.title) return c.json({ error: '標題為必填' }, 400)
+  const title = cleanRequiredText(body.title)
+  if (!title) return c.json({ error: '標題為必填' }, 400)
+  if (!isOptionalNonNegativeInt(body.price) || !isOptionalNonNegativeInt(body.capacity)) {
+    return c.json({ error: NUMBER_ERROR }, 400)
+  }
   if (isEndBeforeStart(body.start_date, body.end_date)) return c.json({ error: END_BEFORE_START }, 400)
 
   const id = crypto.randomUUID()
@@ -108,7 +153,7 @@ adminRoutes.post('/courses', async (c) => {
     `INSERT INTO courses (id, title, teacher, location, price, start_date, end_date, capacity, active, description, urls, image_url, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
-    id, body.title, body.teacher || '', body.location || '', body.price || 0,
+    id, title, body.teacher || '', body.location || '', body.price || 0,
     body.start_date || '', body.end_date || '', body.capacity || 0,
     body.active !== false ? 1 : 0, body.description || '', encodeList(body.urls), body.image_url || '',
     now, now
@@ -128,6 +173,12 @@ adminRoutes.put('/courses/:id', async (c) => {
 
   const existing = await c.env.DB.prepare('SELECT * FROM courses WHERE id = ?').bind(id).first()
   if (!existing) return c.json({ error: '找不到此課程' }, 404)
+  const imageUrl = body.image_url ?? existing.image_url
+  const title = body.title === undefined ? (existing.title as string) : cleanRequiredText(body.title)
+  if (!title) return c.json({ error: '標題為必填' }, 400)
+  if (!isOptionalNonNegativeInt(body.price) || !isOptionalNonNegativeInt(body.capacity)) {
+    return c.json({ error: NUMBER_ERROR }, 400)
+  }
   if (isEndBeforeStart(
     body.start_date ?? (existing.start_date as string),
     body.end_date ?? (existing.end_date as string),
@@ -137,7 +188,7 @@ adminRoutes.put('/courses/:id', async (c) => {
     `UPDATE courses SET title = ?, teacher = ?, location = ?, price = ?, start_date = ?, end_date = ?,
      capacity = ?, active = ?, description = ?, urls = ?, image_url = ?, updated_at = ? WHERE id = ?`
   ).bind(
-    body.title ?? existing.title,
+    title,
     body.teacher ?? existing.teacher,
     body.location ?? existing.location,
     body.price ?? existing.price,
@@ -147,16 +198,22 @@ adminRoutes.put('/courses/:id', async (c) => {
     body.active !== undefined ? (body.active ? 1 : 0) : existing.active,
     body.description ?? existing.description,
     body.urls !== undefined ? encodeList(body.urls) : (existing.urls as string),
-    body.image_url ?? existing.image_url,
+    imageUrl,
     now, id
   ).run()
+  if (imageUrl !== existing.image_url) await deleteImageIfUnused(c.env, existing.image_url)
 
   return c.json({ message: '更新成功' })
 })
 
 adminRoutes.delete('/courses/:id', async (c) => {
   const id = c.req.param('id')
+  // 有報名資料的課不能刪（ZER-1693），避免報名紀錄變成找不到課程
+  const used = await c.env.DB.prepare('SELECT 1 AS used FROM registrations WHERE course_id = ? LIMIT 1').bind(id).first()
+  if (used) return c.json({ error: '這門課已有報名資料，不能刪除，請改用「停用」' }, 409)
+  const existing = await c.env.DB.prepare('SELECT image_url FROM courses WHERE id = ?').bind(id).first<{ image_url: string }>()
   await c.env.DB.prepare('DELETE FROM courses WHERE id = ?').bind(id).run()
+  await deleteImageIfUnused(c.env, existing?.image_url)
   return c.json({ message: '刪除成功' })
 })
 
@@ -173,14 +230,15 @@ adminRoutes.post('/members', async (c) => {
     name: string; introduction?: string; tags?: string[]; urls?: string[] | string
     image_url?: string; sort_order?: number
   }>()
-  if (!body.name) return c.json({ error: '姓名為必填' }, 400)
+  const name = cleanRequiredText(body.name)
+  if (!name) return c.json({ error: '姓名為必填' }, 400)
 
   const id = crypto.randomUUID()
   const now = new Date().toISOString()
   await c.env.DB.prepare(
     'INSERT INTO members (id, name, introduction, tags, urls, image_url, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
   ).bind(
-    id, body.name, body.introduction || '', JSON.stringify(body.tags || []),
+    id, name, body.introduction || '', JSON.stringify(body.tags || []),
     encodeList(body.urls), body.image_url || '', body.sort_order || 0, now, now
   ).run()
 
@@ -197,25 +255,31 @@ adminRoutes.put('/members/:id', async (c) => {
 
   const existing = await c.env.DB.prepare('SELECT * FROM members WHERE id = ?').bind(id).first()
   if (!existing) return c.json({ error: '找不到此成員' }, 404)
+  const name = body.name === undefined ? (existing.name as string) : cleanRequiredText(body.name)
+  if (!name) return c.json({ error: '姓名為必填' }, 400)
 
+  const imageUrl = body.image_url ?? existing.image_url
   await c.env.DB.prepare(
     'UPDATE members SET name = ?, introduction = ?, tags = ?, urls = ?, image_url = ?, sort_order = ?, updated_at = ? WHERE id = ?'
   ).bind(
-    body.name ?? existing.name,
+    name,
     body.introduction ?? existing.introduction,
     body.tags ? JSON.stringify(body.tags) : (existing.tags as string),
     body.urls !== undefined ? encodeList(body.urls) : (existing.urls as string),
-    body.image_url ?? existing.image_url,
+    imageUrl,
     body.sort_order ?? existing.sort_order,
     now, id
   ).run()
+  if (imageUrl !== existing.image_url) await deleteImageIfUnused(c.env, existing.image_url)
 
   return c.json({ message: '更新成功' })
 })
 
 adminRoutes.delete('/members/:id', async (c) => {
   const id = c.req.param('id')
+  const existing = await c.env.DB.prepare('SELECT image_url FROM members WHERE id = ?').bind(id).first<{ image_url: string }>()
   await c.env.DB.prepare('DELETE FROM members WHERE id = ?').bind(id).run()
+  await deleteImageIfUnused(c.env, existing?.image_url)
   return c.json({ message: '刪除成功' })
 })
 
@@ -229,13 +293,14 @@ adminRoutes.get('/photo-albums', async (c) => {
 
 adminRoutes.post('/photo-albums', async (c) => {
   const body = await c.req.json<{ title: string; url?: string; image_url?: string }>()
-  if (!body.title) return c.json({ error: '標題為必填' }, 400)
+  const title = cleanRequiredText(body.title)
+  if (!title) return c.json({ error: '標題為必填' }, 400)
 
   const id = crypto.randomUUID()
   const now = new Date().toISOString()
   await c.env.DB.prepare(
     'INSERT INTO photo_albums (id, title, url, image_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
-  ).bind(id, body.title, body.url || '', body.image_url || '', now, now).run()
+  ).bind(id, title, body.url || '', body.image_url || '', now, now).run()
 
   return c.json({ id }, 201)
 })
@@ -247,22 +312,28 @@ adminRoutes.put('/photo-albums/:id', async (c) => {
 
   const existing = await c.env.DB.prepare('SELECT * FROM photo_albums WHERE id = ?').bind(id).first()
   if (!existing) return c.json({ error: '找不到此相簿' }, 404)
+  const title = body.title === undefined ? (existing.title as string) : cleanRequiredText(body.title)
+  if (!title) return c.json({ error: '標題為必填' }, 400)
 
+  const imageUrl = body.image_url ?? existing.image_url
   await c.env.DB.prepare(
     'UPDATE photo_albums SET title = ?, url = ?, image_url = ?, updated_at = ? WHERE id = ?'
   ).bind(
-    body.title ?? existing.title,
+    title,
     body.url ?? existing.url,
-    body.image_url ?? existing.image_url,
+    imageUrl,
     now, id
   ).run()
+  if (imageUrl !== existing.image_url) await deleteImageIfUnused(c.env, existing.image_url)
 
   return c.json({ message: '更新成功' })
 })
 
 adminRoutes.delete('/photo-albums/:id', async (c) => {
   const id = c.req.param('id')
+  const existing = await c.env.DB.prepare('SELECT image_url FROM photo_albums WHERE id = ?').bind(id).first<{ image_url: string }>()
   await c.env.DB.prepare('DELETE FROM photo_albums WHERE id = ?').bind(id).run()
+  await deleteImageIfUnused(c.env, existing?.image_url)
   return c.json({ message: '刪除成功' })
 })
 
@@ -368,6 +439,12 @@ adminRoutes.post('/upload/:category', async (c) => {
   }
   if (file.size > MAX_IMAGE_BYTES) {
     return c.json({ error: '圖片不可超過 5MB' }, 413)
+  }
+
+  // 不信任瀏覽器給的 type，讀檔頭確認實際格式（ZER-1698）
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer())
+  if (sniffImageType(head) !== file.type) {
+    return c.json({ error: '檔案內容不是有效的圖片，請換一張' }, 400)
   }
 
   const key = `${category}/${crypto.randomUUID()}.${ext}`
