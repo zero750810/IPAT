@@ -35,6 +35,9 @@ import { CONTACT_EMAIL } from '../../../shared/association'
             <a href="https://www.instagram.com/ipataiwan/" target="_blank" class="text-white">
               <i class="bi bi-instagram"></i>
             </a>
+            <RouterLink to="/admin" class="text-white" style="opacity: 0;">
+              <i class="bi bi-gear"></i>
+            </RouterLink>
           </div>
         </div>
       </div>
