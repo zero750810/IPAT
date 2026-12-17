@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 一鍵上線（ZER-1691）：建前端 → 檢查與測試 → 有資料庫更新時先備份再套用 → 上傳 Worker。
+# 一鍵上線（ZER-1691）：建前端 → 型別檢查 → 有資料庫更新時先備份再套用 → 上傳 Worker。
 # 任何一步失敗就停下，不會上線。用法：cd worker && npm run deploy
 set -euo pipefail
 
@@ -19,8 +19,8 @@ fi
 step "1/5 建置前端"
 (cd "$ROOT/frontend" && npm run build)
 
-step "2/5 Worker 型別檢查與測試"
-(cd "$ROOT/worker" && npm run typecheck && npm test)
+step "2/5 Worker 型別檢查（測試在改動時跑，部署不跑）"
+(cd "$ROOT/worker" && npm run typecheck)
 
 cd "$ROOT/worker"
 step "3/5 檢查正式資料庫有沒有待套用的更新"
