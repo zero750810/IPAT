@@ -1,0 +1,60 @@
+name: 合併就上線
+
+# 合併到 main 就自動上線。這裡只安裝、打包、更新資料庫、上傳；其他都在開 PR 前由 AI 在本機做完。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同時只跑一個上線，排隊不中斷（中斷在資料庫更新一半會出事）
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_ACCOUNT_ID: 89cec1263c1d2faced6a2c9e88382ee7
+      WRANGLER_HIDE_BANNER: 'true'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: 安裝套件
+        run: |
+          npm ci --prefix frontend
+          npm ci --prefix worker
+
+      - name: 打包前端
+        working-directory: frontend
+        run: npx vite build
+
+      - name: 演練（不是 main 就只打包、不上線）
+        if: github.ref != 'refs/heads/main'
+        working-directory: worker
+        run: npx wrangler deploy --dry-run
+
+      # 這個 repo 是公開的：不在這裡匯出資料庫（含報名個資），還原靠 Cloudflare 內建的 Time Travel
+      - name: 更新資料庫（先印出還原點）
+        if: github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        working-directory: worker
+        run: |
+          npx wrangler d1 time-travel info ipat-db
+          npx wrangler d1 migrations apply ipat-db --remote
+
+      - name: 上線到 Cloudflare
+        if: github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        working-directory: worker
+        run: npx wrangler deploy

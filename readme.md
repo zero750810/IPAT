@@ -13,7 +13,7 @@
 | 資料庫 | Cloudflare D1 `ipat-db` | 結構變更放在 `worker/migrations/` |
 | 圖片 | Cloudflare R2 `ipat-images` | 經 `/images/*` 讀取 |
 | 共用設定 | `shared/` | 協會帳號、課程時間規則等，前後端共用 |
-| 部署腳本 | `scripts/deploy.sh` | 一鍵上線，見下方 |
+| 上線 | `.github/workflows/deploy.yml` | 合併就上線，見下方 |
 
 報名會寄確認信與開課前提醒信（Cloudflare Email，排程每天 09:00 台灣時間），送出前要通過 Cloudflare Turnstile 真人驗證。
 
@@ -35,17 +35,11 @@ cd worker && npm test && npm run typecheck
 
 ## 上線
 
-```bash
-cd worker && npm run deploy
-```
+PR 合併到 `main` 就由 `.github/workflows/deploy.yml` 自動上線：打包前端 → 印出資料庫還原點 → 套用待套用的 migration → 上傳 Worker。任何一步失敗就停下、不上線。
 
-會依序執行，任何一步失敗就停下、不上線：
+GitHub 上不做檢查，開 PR 前先在本機跑過上面的測試與型別檢查。上線失敗要重跑，到 Actions 對 `main` 按 Run workflow（不要按舊紀錄的 Re-run）。要退回就開還原的 PR；資料庫不會跟著退回，見下一節。
 
-1. 檢查沒有未提交的修改
-2. 建置前端
-3. Worker 型別檢查與測試
-4. 若正式資料庫有待套用的 migration：先匯出備份到 `~/Documents/IPAT-backups/`（含報名個資，勿外傳；可用環境變數 `IPAT_BACKUP_DIR` 改位置），再套用
-5. 上傳 Worker
+`scripts/deploy.sh`（`cd worker && npm run deploy`）是 GitHub 不能用時的備用，由 Zero 自己在終端機執行（AI 會被守門擋下）；它會另外匯出資料庫到 `~/Documents/IPAT-backups/`（含報名個資，勿外傳）。
 
 ## 資料還原
 
