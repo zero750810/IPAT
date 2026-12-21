@@ -37,9 +37,9 @@ cd worker && npm test && npm run typecheck
 
 PR 合併到 `main` 就由 `.github/workflows/deploy.yml` 自動上線：打包前端 → 印出資料庫還原點 → 套用待套用的 migration → 上傳 Worker。任何一步失敗就停下、不上線。
 
-GitHub 上不做檢查，開 PR 前先在本機跑過上面的測試與型別檢查。要退回就開還原的 PR；資料庫不會跟著退回，見下一節。
+GitHub 上不做檢查，開 PR 前先在本機跑過上面的測試與型別檢查。上線失敗要重跑，到 Actions 對 `main` 按 Run workflow（不要按舊紀錄的 Re-run）。要退回就開還原的 PR；資料庫不會跟著退回，見下一節。
 
-`scripts/deploy.sh`（`cd worker && npm run deploy`）是 GitHub 不能用時的備用；它會另外匯出資料庫到 `~/Documents/IPAT-backups/`（含報名個資，勿外傳）。
+`scripts/deploy.sh`（`cd worker && npm run deploy`）是 GitHub 不能用時的備用，由 Zero 自己在終端機執行（AI 會被守門擋下）；它會另外匯出資料庫到 `~/Documents/IPAT-backups/`（含報名個資，勿外傳）。
 
 ## 資料還原
 
