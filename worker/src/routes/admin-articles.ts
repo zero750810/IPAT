@@ -13,11 +13,13 @@ type ArticleRow = {
 }
 type ArticleInput = {
   title?: unknown; category?: unknown; author?: unknown; content?: unknown; image_url?: unknown
-  published?: unknown; base_updated_at?: unknown
+  published?: unknown; base_updated_at?: unknown; id?: unknown
 }
 type ArticleFields = Pick<ArticleRow, 'title' | 'category' | 'author' | 'content' | 'image_url' | 'published'>
 
 const MAX_CONTENT_LENGTH = 200_000
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+const CONFLICT = { error: '這篇文章在別的地方改過了，還沒存進去', code: 'ARTICLE_CONFLICT' }
 
 // 沒給的欄位沿用原值；不合格回錯誤訊息
 function readFields(body: ArticleInput, existing?: ArticleRow): ArticleFields | string {
@@ -37,8 +39,6 @@ function readFields(body: ArticleInput, existing?: ArticleRow): ArticleFields | 
   return { title, category, author, content, image_url, published }
 }
 
-const imagesOf = (row: Pick<ArticleRow, 'image_url' | 'content'>) => [row.image_url, ...contentImages(row.content)]
-
 const findArticle = (db: D1Database, id: string) =>
   db.prepare('SELECT * FROM articles WHERE id = ?').bind(id).first<ArticleRow>()
 
@@ -55,19 +55,23 @@ adminArticlesRoutes.get('/:id', async (c) => {
   return row ? c.json(row) : c.json({ error: '找不到這篇文章' }, 404)
 })
 
+// 編號由前端給：存檔後沒收到回應再送一次，不會變成兩篇
 adminArticlesRoutes.post('/', async (c) => {
-  const fields = readFields(await c.req.json<ArticleInput>())
+  const body = await c.req.json<ArticleInput>()
+  if (typeof body.id !== 'string' || !UUID.test(body.id)) return c.json({ error: '資料格式錯誤' }, 400)
+  const id = body.id
+  const fields = readFields(body)
   if (typeof fields === 'string') return c.json({ error: fields }, 400)
 
-  const id = crypto.randomUUID()
   const now = new Date().toISOString()
-  await c.env.DB.prepare(
+  const result = await c.env.DB.prepare(
     `INSERT INTO articles (id, title, category, author, content, image_url, published, published_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`
   ).bind(
     id, fields.title, fields.category, fields.author, fields.content, fields.image_url,
     fields.published, fields.published ? now : null, now, now,
   ).run()
+  if (!result.meta.changes) return c.json(CONFLICT, 409)
   return c.json(await findArticle(c.env.DB, id), 201)
 })
 
@@ -91,14 +95,8 @@ adminArticlesRoutes.put('/:id', async (c) => {
     fields.title, fields.category, fields.author, fields.content, fields.image_url, fields.published,
     fields.published, now, now, id, body.base_updated_at,
   ).run()
-  if (!result.meta.changes) {
-    return c.json({ error: '這篇文章在別的地方改過了，還沒存進去', code: 'ARTICLE_CONFLICT' }, 409)
-  }
-
-  const kept = imagesOf(fields)
-  for (const url of imagesOf(existing)) {
-    if (!kept.includes(url)) await deleteImageIfUnused(c.env, url)
-  }
+  if (!result.meta.changes) return c.json(CONFLICT, 409)
+  // 換掉的圖不在這裡刪：按復原、用暫存蓋回去時還會用到。刪文章時才清
   return c.json(await findArticle(c.env.DB, id))
 })
 
@@ -106,6 +104,8 @@ adminArticlesRoutes.delete('/:id', async (c) => {
   const id = c.req.param('id')
   const existing = await findArticle(c.env.DB, id)
   await c.env.DB.prepare('DELETE FROM articles WHERE id = ?').bind(id).run()
-  if (existing) for (const url of imagesOf(existing)) await deleteImageIfUnused(c.env, url)
+  if (existing) {
+    for (const url of [existing.image_url, ...contentImages(existing.content)]) await deleteImageIfUnused(c.env, url)
+  }
   return c.json({ message: '刪除成功' })
 })

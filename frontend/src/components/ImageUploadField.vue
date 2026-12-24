@@ -7,7 +7,7 @@ const props = defineProps<{
   category: 'member' | 'news' | 'course' | 'photo-album' | 'article'
   label?: string
 }>()
-const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
+const emit = defineEmits<{ 'update:modelValue': [value: string]; uploading: [value: boolean] }>()
 
 const { uploadImage } = useAdmin()
 const uploading = ref(false)
@@ -19,12 +19,14 @@ const onFile = async (event: Event) => {
   if (!file) return
   error.value = ''
   uploading.value = true
+  emit('uploading', true)
   try {
     emit('update:modelValue', await uploadImage(props.category, file))
   } catch (e: any) {
     error.value = e.message || '上傳失敗'
   } finally {
     uploading.value = false
+    emit('uploading', false)
     input.value = ''
   }
 }

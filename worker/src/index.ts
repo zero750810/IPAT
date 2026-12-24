@@ -64,7 +64,7 @@ app.use('/api/registrations', registrationGuard)
 app.route('/api/registrations', registrationsRoutes)
 
 // 單篇文章頁：分享預覽
-app.get('/articles/:id', articlePage)
+app.get('/articles/*', articlePage)
 
 // Images (R2)
 app.route('/images', imagesRoutes)

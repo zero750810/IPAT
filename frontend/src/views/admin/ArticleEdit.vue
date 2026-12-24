@@ -1,86 +1,89 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ApiError, useAdmin } from '../../composables/useApi'
 import ImageUploadField from '../../components/ImageUploadField.vue'
 import RichTextEditor from '../../components/admin/RichTextEditor.vue'
 import type { AdminArticle, Member } from '../../types'
+import { readBackup, removeBackup, writeBackup, type ArticleForm } from '../../utils/article-backup'
 
-const props = defineProps<{ id: string }>() // 'new' = 新文章
-const router = useRouter()
+const props = defineProps<{ id: string }>()
+const route = useRoute()
 const { getAll, getArticle, saveArticle } = useAdmin()
 
-type Form = Pick<AdminArticle, 'title' | 'category' | 'author' | 'content' | 'image_url'>
-const pick = (a: Form): Form => ({ title: a.title, category: a.category, author: a.author, content: a.content, image_url: a.image_url })
-const emptyForm = (): Form => ({ title: '', category: '', author: '', content: '', image_url: '' })
+const pick = (a: ArticleForm): ArticleForm =>
+  ({ title: a.title, category: a.category, author: a.author, content: a.content, image_url: a.image_url })
+const emptyForm = (): ArticleForm => ({ title: '', category: '', author: '', content: '', image_url: '' })
+const same = (a: ArticleForm, b: ArticleForm) => JSON.stringify(pick(a)) === JSON.stringify(pick(b))
 
-const saved = ref<AdminArticle | null>(null) // 伺服器上的版本
-const form = ref<Form>(emptyForm())
+const saved = ref<AdminArticle | null>(null) // 伺服器上的版本；null = 還沒存過
+const form = ref<ArticleForm>(emptyForm())
 const baseUpdatedAt = ref('') // 這次編輯是從哪一版開始改的
 const loading = ref(true)
 const loadError = ref('')
 const saving = ref(false)
-const uploading = ref(false)
+const bodyUploading = ref(false)
+const coverUploading = ref(false)
+const uploading = computed(() => bodyUploading.value || coverUploading.value)
 const message = ref('')
 const error = ref('')
-const conflict = ref(false)
+const conflict = ref<{ published: boolean } | null>(null) // 撞到別人的版本時，原本要做的是上架還是下架
 const restored = ref(false)
+const backedUp = ref(true)
 
 const DEFAULT_CATEGORIES = ['遊戲方法', '觀察與故事', '論壇與活動紀錄', '遊戲權利']
 const categories = ref(DEFAULT_CATEGORIES)
 const authors = ref<string[]>([])
 
-const dirty = computed(() => JSON.stringify(form.value) !== JSON.stringify(saved.value ? pick(saved.value) : emptyForm()))
+const dirty = computed(() => !same(form.value, saved.value ?? emptyForm()))
 
-// 還沒存的內容先留在這台電腦：關掉分頁、登入過期、斷網都接得回來
-const backupKey = () => `ipat_article_${saved.value?.id ?? 'new'}`
-function writeBackup() {
-  try {
-    if (dirty.value) localStorage.setItem(backupKey(), JSON.stringify({ form: form.value, base: baseUpdatedAt.value }))
-    else localStorage.removeItem(backupKey())
-  } catch { /* 空間滿了或被瀏覽器擋掉：不影響編輯 */ }
-}
-function readBackup(): { form: Form; base: string } | null {
-  try {
-    const backup = JSON.parse(localStorage.getItem(backupKey()) ?? 'null')
-    return typeof backup?.form?.content === 'string' ? backup : null
-  } catch {
-    return null
-  }
+function syncBackup() {
+  if (dirty.value) backedUp.value = writeBackup(props.id, { form: form.value, base: baseUpdatedAt.value })
+  else removeBackup(props.id)
 }
 
 function useSaved(article: AdminArticle | null) {
   saved.value = article
   form.value = article ? pick(article) : emptyForm()
   baseUpdatedAt.value = article?.updated_at ?? ''
-  conflict.value = false
+  conflict.value = null
   restored.value = false
 }
 
 async function load() {
+  const id = props.id
   loadError.value = ''
+  message.value = ''
+  error.value = ''
   loading.value = true
   try {
-    useSaved(props.id === 'new' ? null : await getArticle(props.id))
-    const backup = readBackup()
+    const backup = readBackup(id)
+    const article = await getArticle(id).catch((e) => {
+      // 新文章，或寫到一半時被別人刪掉：都當作還沒存過，讓暫存的內容接得回來
+      if (e instanceof ApiError && e.status === 404 && (backup || route.query.new)) return null
+      throw e
+    })
+    if (id !== props.id) return
+    useSaved(article)
     if (backup) {
       form.value = { ...emptyForm(), ...backup.form }
-      baseUpdatedAt.value = backup.base
+      if (article) baseUpdatedAt.value = backup.base || article.updated_at
       restored.value = dirty.value
     }
   } catch (e: any) {
-    loadError.value = '讀取失敗：' + (e.message || '未知錯誤')
+    if (id === props.id) loadError.value = '讀取失敗：' + (e.message || '未知錯誤')
   } finally {
-    loading.value = false
+    if (id === props.id) loading.value = false
   }
 }
 
 watch(form, () => {
   if (loading.value) return
   if (dirty.value) message.value = ''
-  writeBackup()
+  syncBackup()
 }, { deep: true })
 
+let alive = true
 async function save(published: boolean) {
   if (saving.value || uploading.value) return
   error.value = ''
@@ -90,46 +93,57 @@ async function save(published: boolean) {
     return
   }
   saving.value = true
+  const id = props.id
   const sent = { ...form.value }
   try {
     const wasPublished = !!saved.value?.published
-    const id = saved.value?.id
-    const result = await saveArticle(
-      { ...sent, published, ...(id ? { base_updated_at: baseUpdatedAt.value } : {}) }, id)
+    const result = await saveArticle(id, { ...sent, published, base_updated_at: baseUpdatedAt.value || undefined })
+    if (!alive || id !== props.id) {
+      // 存檔途中已經離開這一頁：只收掉這次存進去的暫存
+      const backup = readBackup(id)
+      if (backup && same(backup.form, sent)) removeBackup(id)
+      return
+    }
     // 存檔途中又打的字要留著
-    const typedMore = JSON.stringify(form.value) !== JSON.stringify(sent)
     const current = { ...form.value }
-    if (!id) localStorage.removeItem(backupKey()) // 新文章有了編號，「新增」那份暫存用不到了
     useSaved(result)
-    if (typedMore) form.value = current
+    if (!same(current, sent)) form.value = current
     message.value = published ? (wasPublished ? '已更新，網站上已經是新的內容' : '已上架') : wasPublished ? '已下架，網站上看不到了' : '草稿已存'
-    writeBackup()
-    if (!id) await router.replace(`/admin/articles/${result.id}`)
+    syncBackup()
   } catch (e: any) {
-    conflict.value = e instanceof ApiError && e.code === 'ARTICLE_CONFLICT'
-    if (!conflict.value) error.value = '沒有存成功，你寫的內容還在：' + (e.message || '未知錯誤')
+    if (e instanceof ApiError && e.code === 'ARTICLE_CONFLICT') conflict.value = { published }
+    else if (e instanceof ApiError && e.status === 404) {
+      // 被別人刪掉了：再按一次就重新存成一篇
+      saved.value = null
+      baseUpdatedAt.value = ''
+      syncBackup()
+      error.value = '這篇文章已經被刪除。你寫的內容還在，要留下來請再存一次。'
+    } else error.value = '沒有存成功，你寫的內容還在：' + (e.message || '未知錯誤')
   } finally {
     saving.value = false
   }
 }
 
 function discard() {
+  if (!confirm('確定不要這份還沒存的內容嗎？丟掉就找不回來。')) return
   useSaved(saved.value)
-  writeBackup()
+  syncBackup()
 }
 
 // 別人先存過：看對方的版本，或用自己的蓋過去
 async function resolveConflict(keepMine: boolean) {
+  const wanted = conflict.value
+  if (!wanted || (!keepMine && !confirm('確定放棄你寫的，改用那一版嗎？'))) return
   try {
     const latest = await getArticle(props.id)
     if (keepMine) {
       saved.value = latest
       baseUpdatedAt.value = latest.updated_at
-      conflict.value = false
-      await save(!!latest.published)
+      conflict.value = null
+      await save(wanted.published)
     } else {
       useSaved(latest)
-      writeBackup()
+      syncBackup()
     }
   } catch (e: any) {
     error.value = '讀取失敗：' + (e.message || '未知錯誤')
@@ -137,8 +151,7 @@ async function resolveConflict(keepMine: boolean) {
 }
 
 const warnUploading = (event: BeforeUnloadEvent) => { if (saving.value || uploading.value) event.preventDefault() }
-// 新文章存檔後網址會換成它的編號，那不用重讀
-watch(() => props.id, (id) => { if (id !== saved.value?.id) load() })
+watch(() => props.id, load)
 onMounted(() => {
   load()
   window.addEventListener('beforeunload', warnUploading)
@@ -150,7 +163,10 @@ onMounted(() => {
     authors.value = [...new Set(['國際遊戲協會台灣分會', ...rows.map((r) => r.name)])]
   }).catch(() => {})
 })
-onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUploading))
+onBeforeUnmount(() => {
+  alive = false
+  window.removeEventListener('beforeunload', warnUploading)
+})
 </script>
 
 <template>
@@ -185,11 +201,11 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUploading))
         </div>
       </div>
       <div class="mb-3">
-        <ImageUploadField v-model="form.image_url" category="article" label="封面圖（可以不放）" />
+        <ImageUploadField v-model="form.image_url" category="article" label="封面圖（可以不放）" @uploading="coverUploading = $event" />
       </div>
       <div class="mb-3">
         <div class="form-label">內文</div>
-        <RichTextEditor v-model="form.content" @uploading="uploading = $event" />
+        <RichTextEditor v-model="form.content" @uploading="bodyUploading = $event" />
       </div>
 
       <div class="article-edit-bar">
@@ -203,16 +219,16 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUploading))
         <div v-if="error" class="text-danger mb-2" role="alert">{{ error }}</div>
         <div class="d-flex flex-wrap gap-2 align-items-center">
           <template v-if="saved?.published">
-            <button type="button" class="btn btn-primary" :disabled="saving || uploading || conflict || !dirty" @click="save(true)">更新文章</button>
-            <button type="button" class="btn btn-outline-secondary" :disabled="saving || uploading || conflict" @click="save(false)">下架</button>
+            <button type="button" class="btn btn-primary" :disabled="saving || uploading || !!conflict || !dirty" @click="save(true)">更新文章</button>
+            <button type="button" class="btn btn-outline-secondary" :disabled="saving || uploading || !!conflict" @click="save(false)">下架</button>
             <a :href="`/articles/${saved.id}`" target="_blank" class="btn btn-link">看網頁</a>
           </template>
           <template v-else>
-            <button type="button" class="btn btn-primary" :disabled="saving || uploading || conflict" @click="save(true)">上架</button>
-            <button type="button" class="btn btn-outline-secondary" :disabled="saving || uploading || conflict || !dirty" @click="save(false)">存成草稿</button>
+            <button type="button" class="btn btn-primary" :disabled="saving || uploading || !!conflict" @click="save(true)">上架</button>
+            <button type="button" class="btn btn-outline-secondary" :disabled="saving || uploading || !!conflict || !dirty" @click="save(false)">存成草稿</button>
           </template>
           <span class="small text-muted" role="status">
-            {{ saving ? '儲存中…' : uploading ? '圖片上傳中…' : message || (dirty ? '還沒存（先留在這台裝置上）' : '') }}
+            {{ saving ? '儲存中…' : uploading ? '圖片上傳中…' : message || (!dirty ? '' : backedUp ? '還沒存（先留在這台裝置上）' : '還沒存，請記得按存檔') }}
           </span>
         </div>
       </div>

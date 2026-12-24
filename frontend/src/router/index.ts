@@ -39,6 +39,8 @@ const router = createRouter({
         { path: '', component: () => import('../views/admin/DashboardView.vue') },
         { path: 'news', component: () => import('../views/admin/NewsManage.vue') },
         { path: 'articles', component: () => import('../views/admin/ArticlesManage.vue') },
+        // 新文章一開始就有自己的編號，暫存與重送都認這個編號
+        { path: 'articles/new', redirect: () => ({ path: `/admin/articles/${crypto.randomUUID()}`, query: { new: '1' } }) },
         { path: 'articles/:id', component: () => import('../views/admin/ArticleEdit.vue'), props: true },
         { path: 'courses', component: () => import('../views/admin/CoursesManage.vue') },
         { path: 'members', component: () => import('../views/admin/MembersManage.vue') },

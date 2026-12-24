@@ -35,10 +35,17 @@ const editor = useEditor({
   editorProps: {
     attributes: { class: 'article-editor-body', 'aria-label': '內文', role: 'textbox', 'aria-multiline': 'true' },
     handlePaste: (_view, event) => {
+      const doc = new DOMParser().parseFromString(event.clipboardData?.getData('text/html') ?? '', 'text/html')
       // Word、試算表貼上時會同時帶文字和一張截圖，有文字就照文字貼
-      if (event.clipboardData?.types.includes('text/html')) return false
-      return addImages(imagesIn(event.clipboardData))
+      if (!doc.body.textContent?.trim()) return addImages(imagesIn(event.clipboardData))
+      error.value = doc.querySelector('img:not([src^="/images/"])')
+        ? '文字貼好了，但裡面的圖片帶不過來，請把圖片存下來再用「插入圖片」放。'
+        : ''
+      return false
     },
+    // 打到最下面時，游標不要被底部的按鈕列蓋住
+    scrollThreshold: { top: 80, bottom: 140, left: 0, right: 0 },
+    scrollMargin: { top: 80, bottom: 140, left: 0, right: 0 },
     handleDrop: (_view, event) => addImages(imagesIn(event.dataTransfer)),
   },
   onUpdate: ({ editor }) => emit('update:modelValue', editor.isEmpty ? '' : editor.getHTML()),
@@ -59,14 +66,15 @@ async function uploadAll(files: File[]) {
   error.value = ''
   uploading.value = true
   emit('uploading', true)
+  const images: Array<{ type: string; attrs?: { src: string } }> = []
   try {
-    for (const file of files) {
-      const src = await uploadImage('article', file)
-      editor.value?.chain().focus().setImage({ src }).run()
-    }
+    for (const file of files) images.push({ type: 'image', attrs: { src: await uploadImage('article', file) } })
   } catch (e: any) {
-    error.value = '圖片沒有放進去：' + (e.message || '上傳失敗')
+    error.value = (images.length ? `只放進 ${images.length} 張，其他沒有成功：` : '圖片沒有放進去：') + (e.message || '上傳失敗')
   } finally {
+    const e = editor.value
+    // 後面接一個空段落、游標停在那裡，接著打字才不會把圖片取代掉
+    if (e && images.length) e.chain().focus().insertContentAt(e.state.selection.to, [...images, { type: 'paragraph' }]).run()
     uploading.value = false
     emit('uploading', false)
   }

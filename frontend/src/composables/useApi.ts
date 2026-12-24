@@ -1,5 +1,6 @@
 import { ref, type Ref } from 'vue'
 import type { News, Course, Member, PhotoAlbum, AdminStats, ArticleSummary, Article, AdminArticle } from '../types'
+import type { ArticleForm } from '../utils/article-backup'
 import { prepareImage } from '../utils/image'
 
 export class ApiError extends Error {
@@ -25,7 +26,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     headers['Authorization'] = `Bearer ${token}`
   }
 
-  const res = await fetch(path, { ...options, headers })
+  const res = await fetch(path, { ...options, headers }).catch(() => {
+    throw new Error('連不上網路，請檢查連線再試一次')
+  })
   if (res.status === 401 && path.startsWith('/api/admin/') && path !== '/api/admin/login') {
     // token 失效或帳號已被刪除：清掉登入狀態，回登入頁
     localStorage.removeItem('admin_token')
@@ -174,11 +177,13 @@ export function useAdmin() {
 
   const getArticle = (id: string) => request<AdminArticle>(`/api/admin/articles/${encodeURIComponent(id)}`)
 
-  // 文章存檔：沒有 id 就是新增；修改要帶 base_updated_at（開始編輯時那一版），別人先存過會回 409
+  // 文章存檔。新文章由前端給編號，重送不會變成兩篇；修改要帶 base_updated_at（開始編輯時那一版），別人先存過會回 409
   const saveArticle = (
-    data: Partial<Pick<AdminArticle, 'title' | 'category' | 'author' | 'content' | 'image_url'>> & { published: boolean; base_updated_at?: string },
-    id?: string,
-  ) => request<AdminArticle>(`/api/admin/articles${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(data) })
+    id: string,
+    data: Partial<ArticleForm> & { published: boolean; base_updated_at?: string },
+  ) => data.base_updated_at
+    ? request<AdminArticle>(`/api/admin/articles/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+    : request<AdminArticle>('/api/admin/articles', { method: 'POST', body: JSON.stringify({ ...data, id }) })
 
   const create = <T>(resource: string, data: Partial<T>) =>
     request<{ id: string }>(`/api/admin/${resource}`, {

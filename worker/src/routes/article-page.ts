@@ -10,7 +10,8 @@ import { getPublishedArticle } from './articles'
 export async function articlePage(c: Context<Env>): Promise<Response> {
   const origin = new URL(c.req.url).origin
   const page = await c.env.ASSETS.fetch(new Request(`${origin}/`))
-  const id = c.req.param('id') ?? ''
+  // 網址結尾多一個斜線也認得；/articles/ 是列表頁，沒有編號
+  const id = new URL(c.req.url).pathname.replace(/^\/articles\/?|\/$/g, '')
   // 資料庫一時出錯也照樣給頁面，由前端顯示讀取失敗與重試
   let article: Awaited<ReturnType<typeof getPublishedArticle>> | undefined
   try {
@@ -25,7 +26,7 @@ export async function articlePage(c: Context<Env>): Promise<Response> {
   headers.delete('Content-Length')
   headers.set('Cache-Control', 'no-cache')
   const html = await page.text()
-  if (!article) return new Response(html, { status: article === null ? 404 : 200, headers })
+  if (!article) return new Response(html, { status: id && article === null ? 404 : 200, headers })
   return new Response(withPreview(html, article, origin), { headers })
 }
 

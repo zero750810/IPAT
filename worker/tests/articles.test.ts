@@ -19,7 +19,7 @@ function setup() {
     body: body === undefined ? undefined : JSON.stringify(body),
   }, env)
   const create = async (body: Record<string, unknown>) => {
-    const res = await admin('POST', '', body)
+    const res = await admin('POST', '', { id: crypto.randomUUID(), ...body })
     assert.equal(res.status, 201)
     return (await res.json()) as Record<string, any>
   }
@@ -79,25 +79,44 @@ test('兩個人同時改：後存的被擋，先存的內容還在', async () =>
 
 test('標題必填；空內文可存草稿、不能上架；只放圖片可以上架', async () => {
   const s = setup()
-  assert.equal((await s.admin('POST', '', { title: '  ' })).status, 400)
-  assert.equal((await s.admin('POST', '', { title: 'a', content: '<p>&nbsp;</p>', published: true })).status, 400)
+  assert.equal((await s.admin('POST', '', { id: crypto.randomUUID(), title: '  ' })).status, 400)
+  assert.equal((await s.admin('POST', '', { id: crypto.randomUUID(), title: 'a', content: '<p>&nbsp;</p>', published: true })).status, 400)
   await s.create({ title: 'a', content: '<p></p>' })
   await s.create({ title: 'a', content: '<img src="/images/article/a.jpg">', published: true })
 })
 
-test('換封面、拿掉插圖、刪文章會清圖；別處還在用的不刪', async () => {
+test('存檔不刪圖（復原還會用到）；刪文章才清，別處還在用的不刪', async () => {
   const s = setup()
   for (const k of ['cover', 'in1', 'in2']) s.store.set(`article/${k}.jpg`, { body: new Uint8Array([1]) })
   const img = (k: string) => `<img alt="" src="/images/article/${k}.jpg">`
-  let row = await s.create({ title: 'a', image_url: '/images/article/cover.jpg', content: `<p>x</p>${img('in1')}${img('in2')}` })
+  const content = `<p>x</p>${img('in1')}${img('in2')}`
+  let row = await s.create({ title: 'a', image_url: '/images/article/cover.jpg', content })
   const other = await s.create({ title: 'b', content: img('in2') })
 
   row = await (await s.admin(...put(row, { image_url: '', content: '<p>x</p>' }))).json() as Record<string, any>
-  assert.deepEqual([...s.store.keys()], ['article/in2.jpg'])
+  assert.equal(s.store.size, 3)
+  await s.admin(...put(row, { image_url: '/images/article/cover.jpg', content }))
   assert.equal((await s.admin('DELETE', `/${row.id}`)).status, 200)
-  assert.equal(s.store.size, 1)
+  assert.deepEqual([...s.store.keys()], ['article/in2.jpg'])
   await s.admin('DELETE', `/${other.id}`)
   assert.equal(s.store.size, 0)
+})
+
+test('新增重送同一個編號：不會變兩篇，也不蓋掉已存的；編號格式不對就擋', async () => {
+  const s = setup()
+  const row = await s.create({ title: '第一次' })
+  assert.equal((await s.admin('POST', '', { id: row.id, title: '重送' })).status, 409)
+  const rows = await (await s.admin('GET', '')).json() as Array<{ title: string }>
+  assert.deepEqual(rows.map((r) => r.title), ['第一次'])
+  assert.equal((await s.admin('POST', '', { id: '../x', title: 'a' })).status, 400)
+})
+
+test('文章網址多一個斜線也看得到；/articles/ 是列表頁', async () => {
+  const s = setup()
+  const row = await s.create({ title: '標題', content: '<p>a</p>', published: true })
+  assert.match(await (await s.get(`/articles/${row.id}/`)).text(), /og:title" content="標題"/)
+  assert.equal((await s.get('/articles/')).status, 200)
+  assert.equal((await s.get('/articles/a/b')).status, 404)
 })
 
 test('文章頁帶分享預覽，惡意標題跳脫、$ 不變形，沿用安全標頭、不沿用 ETag', async () => {
