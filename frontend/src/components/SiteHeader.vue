@@ -12,7 +12,7 @@ watch(() => route.fullPath, () => { isNavOpen.value = false })
   <header class="site-header">
     <div class="container site-header-in">
       <RouterLink to="/" class="site-brand">
-        <img src="/img/logo-150x150.jpeg" alt="" width="44" height="44">
+        <img src="/img/logogif.gif" alt="IPAT Logo" width="52" height="52">
         <span>國際遊戲協會台灣分會</span>
       </RouterLink>
       <button

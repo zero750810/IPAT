@@ -7,7 +7,7 @@
       <div class="container">
         <div class="row g-4 g-lg-5 align-items-start">
           <div class="col-lg-5">
-            <img src="/img/about.jpg" class="img-fluid" alt="孩子與大人一起玩積木" />
+            <img src="/img/about.jpg" class="img-fluid" alt="關於我們" />
           </div>
           <div class="col-lg-7">
             <p class="lead-serif">本會為國際遊戲協會在台灣成立的分會，為認同國際遊戲協會之宗旨，在台依法設立、非以營利為目的之社會團體。</p>

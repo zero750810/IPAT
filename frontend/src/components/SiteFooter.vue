@@ -7,10 +7,14 @@ import { CONTACT_EMAIL } from '../../../shared/association'
     <div class="container">
       <div class="site-footer-in">
         <div class="site-footer-brand">
-          <div class="site-footer-name">國際遊戲協會台灣分會</div>
-          <div class="site-footer-en">International Play Association Taiwan Branch (IPAT)</div>
+          <img src="/img/logo-150x150.jpeg" alt="IPAT Logo" width="72" height="72" class="site-footer-logo">
+          <div>
+            <div class="site-footer-en">International Play Association Taiwan Branch</div>
+            <div class="site-footer-name">國際遊戲協會台灣分會</div>
+          </div>
         </div>
         <div class="site-footer-contact">
+          <h2 class="site-footer-h">聯絡資訊</h2>
           <p class="mb-1">
             <i class="bi bi-geo-alt-fill me-2" aria-hidden="true"></i>116台北市文山區景福街3巷21號
           </p>
@@ -19,7 +23,9 @@ import { CONTACT_EMAIL } from '../../../shared/association'
             <a :href="`mailto:${CONTACT_EMAIL}`">{{ CONTACT_EMAIL }}</a>
           </p>
         </div>
-        <div class="site-footer-social">
+        <div>
+          <h2 class="site-footer-h">社群媒體</h2>
+          <div class="site-footer-social">
           <a href="https://www.facebook.com/IPAT-International-Play-Association-Taiwan-Branch-106772071551600" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
             <i class="bi bi-facebook" aria-hidden="true"></i>
           </a>
@@ -35,6 +41,7 @@ import { CONTACT_EMAIL } from '../../../shared/association'
           <RouterLink to="/admin" class="site-footer-admin" aria-label="後台">
             <i class="bi bi-gear" aria-hidden="true"></i>
           </RouterLink>
+          </div>
         </div>
       </div>
       <p class="site-footer-copy">&copy; Copyright 2025. 網頁設計 By Zero.Lin</p>

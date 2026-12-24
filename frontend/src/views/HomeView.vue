@@ -1,63 +1,34 @@
 <template>
   <div>
-    <!-- 主視覺 -->
+    <!-- 主視覺：沿用原本的橫幅照片（協會名稱做在圖裡） -->
     <section class="home-hero">
-      <div class="container">
-        <div class="eyebrow eyebrow-light eyebrow-rule">依循聯合國兒童人權公約</div>
-        <h1 class="home-hero-title">遊戲，<br><span class="text-nowrap">是一種<span class="hl">權利</span>。</span></h1>
-        <div class="home-hero-foot">
-          <p class="home-hero-lead">國際遊戲協會台灣分會致力於保障所有兒童的遊戲權利，並促進兒童、青年直至銀髮樂齡者之遊戲權利與機會。</p>
-          <div class="home-hero-actions">
-            <RouterLink to="/about" class="btn btn-accent btn-lg">認識我們的宗旨</RouterLink>
-            <RouterLink to="/courses" class="btn btn-ghost-light btn-lg">課程與報名</RouterLink>
-          </div>
-        </div>
-      </div>
+      <h1 class="visually-hidden">國際遊戲協會台灣分會 International Play Association Taiwan Branch (IPAT)</h1>
+      <img src="/img/banner.jpg" class="home-hero-img" alt="" width="1903" height="898" />
     </section>
 
     <!-- 宗旨 -->
     <section class="home-mission">
       <div class="container home-mission-in">
-        <span class="home-mission-label">我們的宗旨</span>
-        <p class="home-mission-text">促進兒童與家庭各年齡層的健康與教育福祉，並依照聯合國兒童人權公約，致力於保障所有兒童的遊戲權利。</p>
+        <p class="home-mission-text">我們的宗旨在促進兒童與家庭各年齡層的健康與教育福祉，以及依照聯合國兒童人權公約致力於保障所有兒童的遊戲權利。</p>
+        <div class="home-mission-actions">
+          <RouterLink to="/courses" class="btn btn-primary btn-lg">課程介紹</RouterLink>
+          <RouterLink to="/about" class="btn btn-outline-primary btn-lg">關於我們</RouterLink>
+        </div>
       </div>
     </section>
 
     <!-- 關於我們 -->
     <section class="sec">
       <div class="container">
-        <div class="row g-4 g-lg-5">
-          <div class="col-lg-4">
-            <SectionTitle title="關於我們" eyebrow="ABOUT" />
-            <img src="/img/about.jpg" class="img-fluid mt-3" alt="孩子與大人一起玩積木" />
+        <div class="row g-4 g-lg-5 align-items-center">
+          <div class="col-lg-5">
+            <img src="/img/about.jpg" class="img-fluid" alt="關於我們" />
           </div>
-          <div class="col-lg-8">
-            <p class="lead-serif">本會為國際遊戲協會在台灣成立的分會，為認同國際遊戲協會之宗旨，在台依法設立、非以營利為目的之社會團體。</p>
-            <p class="text-sub">國際遊戲協會台灣分會提供一個國際論壇平台，促進所有兒童、青年直至銀髮樂齡者之遊戲權利與機會。</p>
-            <ol class="pillars">
-              <li>
-                <span class="pillars-no" aria-hidden="true">01</span>
-                <div>
-                  <div class="pillars-title">保障遊戲權利</div>
-                  <div class="text-sub">依照聯合國兒童人權公約，致力於保障所有兒童的遊戲權利。</div>
-                </div>
-              </li>
-              <li>
-                <span class="pillars-no" aria-hidden="true">02</span>
-                <div>
-                  <div class="pillars-title">推動遊戲學習</div>
-                  <div class="text-sub">增強人際互動功能，開展閒暇時間利用和遊戲學習方案。</div>
-                </div>
-              </li>
-              <li>
-                <span class="pillars-no" aria-hidden="true">03</span>
-                <div>
-                  <div class="pillars-title">改善遊戲環境</div>
-                  <div class="text-sub">改善與提供遊戲環境、發展遊具、玩物與遊戲空間。</div>
-                </div>
-              </li>
-            </ol>
-            <RouterLink to="/about" class="link-more">關於我們與本會組織</RouterLink>
+          <div class="col-lg-7">
+            <SectionTitle title="關於我們" eyebrow="ABOUT" />
+            <p class="lead-serif mt-4">本會為國際遊戲協會在台灣成立的分會，為認同國際遊戲協會之宗旨，在台依法設立、非以營利為目的之社會團體。</p>
+            <p>增強人際互動功能，開展閒暇時間利用和遊戲學習方案，並著力於改善與提供遊戲環境、發展遊具、玩物與遊戲空間，國際遊戲協會台灣分會提供一個國際論壇平台，促進所有兒童、青年直至銀髮樂齡者之遊戲權利與機會。</p>
+            <RouterLink to="/about" class="link-more">關於我們</RouterLink>
           </div>
         </div>
       </div>
