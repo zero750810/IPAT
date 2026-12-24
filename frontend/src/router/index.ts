@@ -7,6 +7,8 @@ const publicViews = {
   MembersView: () => import('../views/MembersView.vue'),
   NewsView: () => import('../views/NewsView.vue'),
   CoursesView: () => import('../views/CoursesView.vue'),
+  ArticlesView: () => import('../views/ArticlesView.vue'),
+  ArticleView: () => import('../views/ArticleView.vue'),
   ContactView: () => import('../views/ContactView.vue'),
 }
 
@@ -23,6 +25,8 @@ const router = createRouter({
     { path: '/members', component: publicViews.MembersView },
     { path: '/news', component: publicViews.NewsView },
     { path: '/courses', component: publicViews.CoursesView },
+    { path: '/articles', component: publicViews.ArticlesView },
+    { path: '/articles/:id', component: publicViews.ArticleView, props: true },
     { path: '/contact', component: publicViews.ContactView },
     { path: '/admin/login', component: () => import('../views/admin/LoginView.vue') },
     {
@@ -34,6 +38,8 @@ const router = createRouter({
       children: [
         { path: '', component: () => import('../views/admin/DashboardView.vue') },
         { path: 'news', component: () => import('../views/admin/NewsManage.vue') },
+        { path: 'articles', component: () => import('../views/admin/ArticlesManage.vue') },
+        { path: 'articles/:id', component: () => import('../views/admin/ArticleEdit.vue'), props: true },
         { path: 'courses', component: () => import('../views/admin/CoursesManage.vue') },
         { path: 'members', component: () => import('../views/admin/MembersManage.vue') },
         { path: 'photo-albums', component: () => import('../views/admin/PhotoAlbumsManage.vue') },

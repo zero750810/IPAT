@@ -31,6 +31,7 @@ watch(() => route.fullPath, () => { isNavOpen.value = false })
         <RouterLink class="nav-link" to="/members">成員介紹</RouterLink>
         <RouterLink class="nav-link" to="/news">最新消息</RouterLink>
         <RouterLink class="nav-link" to="/courses">課程介紹</RouterLink>
+        <RouterLink class="nav-link" to="/articles">文章專區</RouterLink>
         <RouterLink class="nav-link" to="/contact">聯絡我們</RouterLink>
       </nav>
     </div>

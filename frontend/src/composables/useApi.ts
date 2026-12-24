@@ -1,5 +1,6 @@
 import { ref, type Ref } from 'vue'
-import type { News, Course, Member, PhotoAlbum, AdminStats } from '../types'
+import type { News, Course, Member, PhotoAlbum, AdminStats, ArticleSummary, Article, AdminArticle } from '../types'
+import { prepareImage } from '../utils/image'
 
 export class ApiError extends Error {
   readonly status: number
@@ -97,6 +98,14 @@ export function usePhotoAlbums() {
   return { albums, loading, fetchAlbums }
 }
 
+export function useArticles() {
+  const { items: articles, loading, load } = useCachedList<ArticleSummary>()
+  const fetchArticles = () => load('/api/articles')
+  return { articles, loading, fetchArticles }
+}
+
+export const fetchArticle = (id: string) => request<Article>(`/api/articles/${encodeURIComponent(id)}`)
+
 // Registration
 export async function submitRegistration(data: {
   course_id: string
@@ -138,9 +147,9 @@ export function useAdmin() {
   const getAll = <T>(resource: string, query = '') => request<T[]>(`/api/admin/${resource}${query}`)
 
   // 圖片上傳：每次回傳新網址，呼叫端把它寫進該筆資料的 image_url
-  const uploadImage = async (category: 'member' | 'news' | 'course' | 'photo-album', file: File) => {
+  const uploadImage = async (category: 'member' | 'news' | 'course' | 'photo-album' | 'article', file: File) => {
     const form = new FormData()
-    form.set('file', file)
+    form.set('file', category === 'article' ? await prepareImage(file) : file)
     const { url } = await request<{ url: string }>(`/api/admin/upload/${category}`, { method: 'POST', body: form })
     return url
   }
@@ -163,6 +172,14 @@ export function useAdmin() {
   const sendReminders = () =>
     request<{ sent: number; failed: number; skipped: number }>('/api/admin/reminders/send', { method: 'POST' })
 
+  const getArticle = (id: string) => request<AdminArticle>(`/api/admin/articles/${encodeURIComponent(id)}`)
+
+  // 文章存檔：沒有 id 就是新增；修改要帶 base_updated_at（開始編輯時那一版），別人先存過會回 409
+  const saveArticle = (
+    data: Partial<Pick<AdminArticle, 'title' | 'category' | 'author' | 'content' | 'image_url'>> & { published: boolean; base_updated_at?: string },
+    id?: string,
+  ) => request<AdminArticle>(`/api/admin/articles${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(data) })
+
   const create = <T>(resource: string, data: Partial<T>) =>
     request<{ id: string }>(`/api/admin/${resource}`, {
       method: 'POST',
@@ -180,5 +197,5 @@ export function useAdmin() {
       method: 'DELETE',
     })
 
-  return { loading, login, logout, isLoggedIn, getStats, getAll, uploadImage, setRegistrationStatus, updateRegistrationContact, resendConfirmation, sendReminders, create, update, remove }
+  return { loading, login, logout, isLoggedIn, getStats, getAll, getArticle, saveArticle, uploadImage, setRegistrationStatus, updateRegistrationContact, resendConfirmation, sendReminders, create, update, remove }
 }

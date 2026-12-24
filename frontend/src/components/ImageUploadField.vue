@@ -4,7 +4,7 @@ import { useAdmin } from '../composables/useApi'
 
 const props = defineProps<{
   modelValue: string | undefined
-  category: 'member' | 'news' | 'course' | 'photo-album'
+  category: 'member' | 'news' | 'course' | 'photo-album' | 'article'
   label?: string
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()

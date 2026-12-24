@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Env } from '../index'
+import { adminArticlesRoutes } from './admin-articles'
 import { acceptedCountSql } from '../lib/capacity'
 import { authMiddleware, createToken } from '../middleware/auth'
 import { authenticateAdmin, normalizeLoginName } from '../lib/admin-auth'
@@ -124,6 +125,9 @@ adminRoutes.delete('/news/:id', async (c) => {
   await deleteImageIfUnused(c.env, existing?.image_url)
   return c.json({ message: '刪除成功' })
 })
+
+// ===== 文章 =====
+adminRoutes.route('/articles', adminArticlesRoutes)
 
 // ===== 課程 CRUD =====
 const END_BEFORE_START = '結束時間不可早於開始時間'
@@ -433,7 +437,7 @@ adminRoutes.post('/reminders/send', async (c) => {
 
 // ===== 圖片上傳 (R2) =====
 // 每次上傳都產生新 key，網址跟著變，所以公開讀取可以放心長快取。
-const UPLOAD_CATEGORIES = ['member', 'news', 'course', 'photo-album']
+const UPLOAD_CATEGORIES = ['member', 'news', 'course', 'photo-album', 'article']
 const IMAGE_TYPES: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',

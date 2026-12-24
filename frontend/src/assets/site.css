@@ -343,3 +343,25 @@
 .site .site-footer-social a:hover { color: #fff; }
 .site .site-footer-social .site-footer-admin { opacity: 0; }
 .site .site-footer-copy { margin: 3rem 0 0; padding-top: 1.5rem; border-top: 1px solid #2c4a6b; text-align: center; font-size: 0.875rem; color: #b8c7d9; }
+
+/* ===== 文章專區 ===== */
+.site a.article-card { color: inherit; text-decoration: none; }
+.site .article-category { font-size: 0.9rem; font-weight: 700; color: var(--blue); text-decoration: none; }
+.site .article-filter { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 2.5rem; }
+.site .article-filter a { padding: 0.5rem 1.25rem; border: 1px solid var(--ink); color: var(--ink); font-weight: 700; text-decoration: none; }
+.site .article-filter a:hover { background: var(--soft); }
+.site .article-filter a.is-on { background: var(--ink); color: #fff; }
+.site .article-page { padding: clamp(2rem, 5vw, 3.5rem) 0 clamp(3.5rem, 8vw, 6.5rem); }
+.site .article-page > .container { max-width: 50rem; }
+.site .article-head { margin: 2.5rem 0 2rem; }
+.site .article-title { margin: 0.5rem 0 1rem; font-family: var(--serif); font-weight: 900; font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.35; overflow-wrap: anywhere; }
+.site .article-meta { margin: 0; color: var(--ink-sub); }
+.site .article-cover { display: block; width: 100%; height: auto; margin-bottom: 2.5rem; }
+.site .article-body { font-size: 1.125rem; line-height: 1.95; }
+.site .article-body > * { margin: 0 0 1.5rem; }
+.site .article-body h2, .site .article-body h3 { margin-top: 2.75rem; font-family: var(--serif); font-weight: 900; line-height: 1.45; }
+.site .article-body h2 { font-size: 1.7rem; }
+.site .article-body h3 { font-size: 1.35rem; }
+.site .article-body blockquote { padding-left: 1.25rem; border-left: 4px solid var(--yellow); }
+.site .article-body blockquote > :last-child, .site .article-body li > p { margin-bottom: 0; }
+.site .article-body img { display: block; margin-inline: auto; }

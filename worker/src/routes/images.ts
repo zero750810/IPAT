@@ -4,7 +4,7 @@ import type { Env } from '../index'
 export const imagesRoutes = new Hono<Env>()
 
 // GET /images/:category/:filename — 從 R2 讀取圖片（檔名含唯一碼，內容不會變，所以可長快取）
-// category: member, news, course, photo-album
+// category: member, news, course, photo-album, article
 imagesRoutes.get('/:category/:filename', async (c) => {
   const category = c.req.param('category')
   const filename = c.req.param('filename')

@@ -65,6 +65,26 @@ export interface Registration {
   created_at: string
 }
 
+// 公開列表只有摘要，沒有整篇內文
+export interface ArticleSummary {
+  id: string
+  title: string
+  category: string
+  author: string
+  image_url: string
+  published_at: string
+  excerpt: string
+}
+
+export type Article = Omit<ArticleSummary, 'excerpt'> & { content: string }
+
+export interface AdminArticle extends Omit<Article, 'published_at'> {
+  published: number // 1 = 上架中
+  published_at: string | null // NULL = 從沒上架過
+  created_at: string
+  updated_at: string
+}
+
 export interface AdminStats {
   news: number
   courses: number

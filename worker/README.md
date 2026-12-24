@@ -33,6 +33,10 @@ npm run dev                                         # 一個網址同時提供�
 
 用 `migrations/` 記錄，新增一支編號遞增的 `.sql`，不要改已套用的舊檔。`0001_init.sql` 是原本的完整結構，`0002` 加報名的報到與匯款欄位。
 
+## 文章專區
+
+管理員在後台 `/admin/articles` 新增、上架；公開 API（`/api/articles`）只回上架中的文章。單篇網址 `/articles/:id` 先進 Worker，把標題、摘要、封面寫進 HTML，貼到 LINE、Facebook 才有預覽。存檔要帶 `base_updated_at`（開始編輯時那一版），對不上回 409，不互相覆蓋。
+
 ## 圖片
 
 後台上傳每次都產生新檔名（`/images/<分類>/<唯一碼>.<副檔名>`），網址寫進該筆資料的 `image_url`；公開讀取長期快取。僅收 JPG、PNG、WebP、GIF，上限 5MB。換圖不會刪除舊檔。
