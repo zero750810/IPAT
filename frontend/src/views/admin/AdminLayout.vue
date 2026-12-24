@@ -19,6 +19,7 @@ watch(() => route.path, () => { menuOpen.value = false })
 const navItems = [
   { label: '儀表板', path: '/admin', icon: 'bi-speedometer2' },
   { label: '最新消息', path: '/admin/news', icon: 'bi-newspaper' },
+  { label: '文章專區', path: '/admin/articles', icon: 'bi-journal-text' },
   { label: '課程管理', path: '/admin/courses', icon: 'bi-book' },
   { label: '成員管理', path: '/admin/members', icon: 'bi-people' },
   { label: '活動花絮', path: '/admin/photo-albums', icon: 'bi-images' },

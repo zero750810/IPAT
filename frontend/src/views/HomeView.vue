@@ -89,8 +89,23 @@
       </div>
     </section>
 
+    <!-- 文章專區：還沒有文章時整段不顯示 -->
+    <section v-if="articlesList.length" class="sec">
+      <div class="container">
+        <div class="sec-row">
+          <SectionTitle title="文章專區" eyebrow="ARTICLES" />
+          <RouterLink to="/articles" class="link-more">全部文章</RouterLink>
+        </div>
+        <div class="row row-cols-1 row-cols-md-3 g-4 g-lg-5">
+          <div v-for="article in articlesList.slice(0, 3)" :key="article.id" class="col">
+            <ArticleCard :article="article" />
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- 最新消息 -->
-    <section class="sec">
+    <section class="sec" :class="{ 'pt-0': articlesList.length }">
       <div class="container">
         <div class="sec-row">
           <SectionTitle title="最新消息" eyebrow="NEWS" />
@@ -248,7 +263,8 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useNews, useCourses, usePhotoAlbums } from '../composables/useApi'
+import { useNews, useCourses, usePhotoAlbums, useArticles } from '../composables/useApi'
+import ArticleCard from '../components/ArticleCard.vue'
 import SectionTitle from '../components/SectionTitle.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
 import type { News, Course } from '../types'
@@ -259,6 +275,7 @@ import { formatPrice, formatSeats } from '../utils/course'
 const { news: newsList, loading: newsLoading, fetchNews } = useNews()
 const { courses: coursesList, loading: coursesLoading, fetchCourses } = useCourses()
 const { albums: albumsList, loading: albumsLoading, fetchAlbums } = usePhotoAlbums()
+const { articles: articlesList, fetchArticles } = useArticles()
 
 const newsShowCount = ref(6)
 const coursesShowCount = ref(6)
@@ -325,5 +342,6 @@ onMounted(() => {
   loadNews()
   loadCourses()
   fetchAlbums().catch(() => {})
+  fetchArticles().catch(() => {})
 })
 </script>

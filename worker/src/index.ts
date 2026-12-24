@@ -8,6 +8,8 @@ import { photoAlbumsRoutes } from './routes/photo-albums'
 import { registrationsRoutes } from './routes/registrations'
 import { adminRoutes } from './routes/admin'
 import { imagesRoutes } from './routes/images'
+import { articlesRoutes } from './routes/articles'
+import { articlePage } from './routes/article-page'
 import { registrationGuard } from './middleware/registration-guard'
 import { sentryOptions } from './lib/monitoring'
 import { runDailyReminders } from './lib/scheduled'
@@ -16,6 +18,7 @@ export type Env = {
   Bindings: {
     DB: D1Database
     IMAGES: R2Bucket
+    ASSETS: Fetcher // 前端 build 輸出
     EMAIL: SendEmail
     JWT_SECRET: string
     // 舊站 Firebase 密碼雜湊參數：signerKey、saltSeparator 為機密（wrangler secret）
@@ -56,8 +59,12 @@ app.route('/api/news', newsRoutes)
 app.route('/api/courses', coursesRoutes)
 app.route('/api/members', membersRoutes)
 app.route('/api/photo-albums', photoAlbumsRoutes)
+app.route('/api/articles', articlesRoutes)
 app.use('/api/registrations', registrationGuard)
 app.route('/api/registrations', registrationsRoutes)
+
+// 單篇文章頁：分享預覽
+app.get('/articles/*', articlePage)
 
 // Images (R2)
 app.route('/images', imagesRoutes)
