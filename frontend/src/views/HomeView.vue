@@ -1,52 +1,120 @@
 <template>
   <div>
-    <!-- Banner -->
-    <img src="/img/banner.jpg" class="img-fluid w-100" alt="Banner" />
+    <!-- 主視覺：沿用原本的橫幅照片（協會名稱做在圖裡） -->
+    <section class="home-hero">
+      <h1 class="visually-hidden">國際遊戲協會台灣分會 International Play Association Taiwan Branch (IPAT)</h1>
+      <img src="/img/banner.jpg" class="home-hero-img" alt="" width="1903" height="898" />
+    </section>
+
+    <!-- 宗旨 -->
+    <section class="home-mission">
+      <div class="container home-mission-in">
+        <p class="home-mission-text">我們的宗旨在促進兒童與家庭各年齡層的健康與教育福祉，以及依照聯合國兒童人權公約致力於保障所有兒童的遊戲權利。</p>
+        <div class="home-mission-actions">
+          <RouterLink to="/courses" class="btn btn-primary btn-lg">課程介紹</RouterLink>
+          <RouterLink to="/about" class="btn btn-outline-primary btn-lg">關於我們</RouterLink>
+        </div>
+      </div>
+    </section>
 
     <!-- 關於我們 -->
-    <section class="py-5">
+    <section class="sec">
       <div class="container">
-        <SectionTitle title="關於我們" />
-        <div class="row align-items-center mt-4">
-          <div class="col-md-5">
-            <img src="/img/about.jpg" class="img-fluid rounded" alt="關於我們" />
+        <div class="row g-4 g-lg-5 align-items-center">
+          <div class="col-lg-5">
+            <img src="/img/about.jpg" class="img-fluid" alt="關於我們" />
           </div>
-          <div class="col-md-7">
-            <p>本會為國際遊戲協會在台灣成立的分會，為認同國際遊戲協會之宗旨，在台依法設立、非以營利為目的之社會團體。</p>
-            <p>我們的宗旨在促進兒童與家庭各年齡層的健康與教育福祉，以及依照聯合國兒童人權公約致力於保障所有兒童的遊戲權利。</p>
+          <div class="col-lg-7">
+            <SectionTitle title="關於我們" eyebrow="ABOUT" />
+            <p class="lead-serif mt-4">本會為國際遊戲協會在台灣成立的分會，為認同國際遊戲協會之宗旨，在台依法設立、非以營利為目的之社會團體。</p>
             <p>增強人際互動功能，開展閒暇時間利用和遊戲學習方案，並著力於改善與提供遊戲環境、發展遊具、玩物與遊戲空間，國際遊戲協會台灣分會提供一個國際論壇平台，促進所有兒童、青年直至銀髮樂齡者之遊戲權利與機會。</p>
+            <RouterLink to="/about" class="link-more">關於我們</RouterLink>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 最新消息 -->
-    <section class="py-5 bg-light">
+    <!-- 最新課程 -->
+    <section class="sec sec-soft">
       <div class="container">
-        <SectionTitle title="最新消息" />
+        <div class="sec-row">
+          <SectionTitle title="最新課程" eyebrow="COURSES" />
+          <RouterLink to="/courses" class="link-more">全部課程</RouterLink>
+        </div>
+        <LoadingSpinner v-if="coursesLoading" />
+        <p v-else-if="coursesError" class="text-danger mt-4" role="alert">
+          讀取失敗
+          <button type="button" class="btn btn-sm btn-outline-primary ms-2" @click="loadCourses">重試</button>
+        </p>
+        <p v-else-if="coursesList.length === 0" class="text-sub mt-4">目前沒有開放的課程</p>
+        <ul v-else class="course-rows">
+          <li
+            v-for="course in visibleCourses"
+            :key="course.id"
+            class="course-row"
+            :class="{ 'is-ended': isCourseEnded(course.start_date) }"
+          >
+            <button type="button" class="course-row-main" @click="openCourseModal(course)">
+              <span class="course-row-time">{{ formatCourseTime(course.start_date, course.end_date) }}</span>
+              <span class="course-row-body">
+                <span class="course-row-title">{{ course.title }}</span>
+                <span class="course-row-meta">
+                  <span><i class="bi bi-person" aria-hidden="true"></i> {{ course.teacher }}</span>
+                  <span><i class="bi bi-currency-dollar" aria-hidden="true"></i> {{ formatPrice(course.price) }}</span>
+                  <span v-if="formatSeats(course, isCourseEnded(course.start_date))"><i class="bi bi-people" aria-hidden="true"></i> {{ formatSeats(course, isCourseEnded(course.start_date)) }}</span>
+                </span>
+              </span>
+            </button>
+            <router-link
+              v-if="canRegister(course)"
+              :to="{ path: '/courses', query: { course: course.id } }"
+              class="btn btn-primary"
+            >
+              我要報名
+            </router-link>
+            <span v-else-if="isCourseEnded(course.start_date)" class="badge bg-secondary">已結束</span>
+          </li>
+        </ul>
+        <div
+          v-if="coursesShowCount < coursesList.length"
+          class="text-center mt-4"
+        >
+          <button
+            class="btn btn-outline-primary"
+            @click="coursesShowCount += 6"
+          >
+            加載更多
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 最新消息 -->
+    <section class="sec">
+      <div class="container">
+        <div class="sec-row">
+          <SectionTitle title="最新消息" eyebrow="NEWS" />
+          <RouterLink to="/news" class="link-more">全部消息</RouterLink>
+        </div>
         <LoadingSpinner v-if="newsLoading" />
         <p v-else-if="newsError" class="text-danger mt-4" role="alert">
           讀取失敗
           <button type="button" class="btn btn-sm btn-outline-primary ms-2" @click="loadNews">重試</button>
         </p>
-        <div v-else class="row mt-4">
+        <div v-else class="row g-4 g-lg-5 mt-0">
           <div
             v-for="item in visibleNews"
             :key="item.id"
-            class="col-md-4 mb-4"
+            class="col-md-4"
           >
-            <div class="card h-100" role="button" @click="openNewsModal(item)">
-              <div class="card-body">
-                <h5 class="card-title">{{ item.title }}</h5>
-                <p class="card-text">{{ truncate(item.content, 20) }}</p>
-              </div>
-              <div class="card-footer text-muted">
-                {{ formatDate(item.updated_at) }}
-              </div>
-            </div>
+            <button type="button" class="news-item" @click="openNewsModal(item)">
+              <span class="news-item-date">{{ formatDate(item.updated_at) }}</span>
+              <span class="news-item-title">{{ item.title }}</span>
+              <span class="news-item-text">{{ truncate(item.content, 40) }}</span>
+            </button>
           </div>
         </div>
-        <div v-if="newsShowCount < newsList.length" class="text-center mt-3">
+        <div v-if="newsShowCount < newsList.length" class="text-center mt-4">
           <button class="btn btn-outline-primary" @click="newsShowCount += 6">
             加載更多
           </button>
@@ -55,96 +123,28 @@
     </section>
 
     <!-- 活動花絮 -->
-    <section class="py-5">
+    <section v-if="albumsLoading || albumsList.length" class="sec pt-0">
       <div class="container">
-        <SectionTitle title="活動花絮" />
+        <SectionTitle title="活動花絮" eyebrow="GALLERY" />
         <LoadingSpinner v-if="albumsLoading" />
-        <div v-else class="row mt-4">
+        <div v-else class="row g-4 mt-0">
           <div
             v-for="album in visibleAlbums"
             :key="album.id"
-            class="col-md-4 mb-4"
+            class="col-6 col-md-4"
           >
-            <a :href="safeUrl(album.url) ?? undefined" target="_blank" rel="noopener noreferrer" class="text-decoration-none">
-              <div class="card h-100" role="button">
-                <img
-                  v-if="album.image_url"
-                  :src="album.image_url"
-                  class="card-img-top"
-                  :alt="album.title"
-                />
-                <div class="card-body">
-                  <h5 class="card-title">{{ album.title }}</h5>
-                </div>
-              </div>
+            <a :href="safeUrl(album.url) ?? undefined" target="_blank" rel="noopener noreferrer" class="album-card">
+              <img
+                v-if="album.image_url"
+                :src="album.image_url"
+                :alt="album.title"
+              />
+              <span class="album-card-title">{{ album.title }}</span>
             </a>
           </div>
         </div>
-        <div v-if="albumsShowCount < albumsList.length" class="text-center mt-3">
+        <div v-if="albumsShowCount < albumsList.length" class="text-center mt-4">
           <button class="btn btn-outline-primary" @click="albumsShowCount += 6">
-            加載更多
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- 最新課程 -->
-    <section class="py-5 bg-light">
-      <div class="container">
-        <SectionTitle title="最新課程" />
-        <LoadingSpinner v-if="coursesLoading" />
-        <p v-else-if="coursesError" class="text-danger mt-4" role="alert">
-          讀取失敗
-          <button type="button" class="btn btn-sm btn-outline-primary ms-2" @click="loadCourses">重試</button>
-        </p>
-        <div v-else class="row mt-4">
-          <div
-            v-for="course in visibleCourses"
-            :key="course.id"
-            class="col-md-4 mb-4"
-          >
-            <div
-              class="card h-100"
-              role="button"
-              @click="openCourseModal(course)"
-            >
-              <div class="card-body d-flex flex-column">
-                <h5 class="card-title">{{ course.title }}</h5>
-                <p class="card-text mb-1">
-                  <i class="bi bi-person"></i> {{ course.teacher }}
-                </p>
-                <p class="card-text mb-1">
-                  <i class="bi bi-clock"></i> {{ formatCourseTime(course.start_date, course.end_date) }}
-                </p>
-                <p class="card-text mb-1">
-                  <i class="bi bi-currency-dollar"></i> {{ formatPrice(course.price) }}
-                </p>
-                <p v-if="formatSeats(course, isCourseEnded(course.start_date))" class="card-text mb-1">
-                  <i class="bi bi-people"></i> {{ formatSeats(course, isCourseEnded(course.start_date)) }}
-                </p>
-                <div class="mt-auto pt-2">
-                  <router-link
-                    v-if="canRegister(course)"
-                    :to="{ path: '/courses', query: { course: course.id } }"
-                    class="btn btn-primary w-100"
-                    @click.stop
-                  >
-                    我要報名
-                  </router-link>
-                  <span v-else-if="isCourseEnded(course.start_date)" class="badge bg-secondary">已結束</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div
-          v-if="coursesShowCount < coursesList.length"
-          class="text-center mt-3"
-        >
-          <button
-            class="btn btn-outline-primary"
-            @click="coursesShowCount += 6"
-          >
             加載更多
           </button>
         </div>
@@ -165,6 +165,7 @@
             <button
               type="button"
               class="btn-close"
+              aria-label="關閉"
               @click="showNewsModal = false"
             ></button>
           </div>
@@ -205,6 +206,7 @@
             <button
               type="button"
               class="btn-close"
+              aria-label="關閉"
               @click="showCourseModal = false"
             ></button>
           </div>
@@ -240,7 +242,7 @@
         </div>
       </div>
     </div>
-    <div v-if="showCourseModal"class="modal-backdrop fade show"></div>
+    <div v-if="showCourseModal" class="modal-backdrop fade show"></div>
   </div>
 </template>
 

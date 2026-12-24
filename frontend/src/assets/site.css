@@ -1,0 +1,345 @@
+/* 公開頁面的外觀（2026-12 改版：深藍配黃、宋體標題）。
+   全部掛在 .site 底下，後台沿用 main.css，不受影響。 */
+
+.app-shell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.site {
+  --ink: #0b2a4a;
+  --ink-sub: #33475c;
+  --blue: #0068b7;
+  --yellow: #ffe600;
+  --soft: #f2f5f9;
+  --line: #c5cfda;
+  --serif: 'Noto Serif TC', 'Songti TC', serif;
+  color: var(--ink);
+  background: #fff;
+  font-size: 1.0625rem;
+  line-height: 1.8;
+}
+
+.site a { color: var(--blue); }
+.site a:hover { color: var(--ink); }
+.site .text-sub { color: var(--ink-sub); }
+.site .text-muted { color: var(--ink-sub) !important; }
+.site :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+/* 深藍底上改用黃色外框，鍵盤操作才看得到焦點 */
+.site .site-header :focus-visible,
+.site .page-hero :focus-visible,
+.site .site-footer :focus-visible { outline-color: var(--yellow); }
+
+/* ===== 標題 ===== */
+.site .eyebrow {
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--blue);
+}
+.site .eyebrow-light { color: var(--yellow); }
+.site .sec-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 900;
+  font-size: clamp(1.9rem, 4vw, 2.875rem);
+  line-height: 1.25;
+  color: var(--ink);
+}
+.site .lead-serif {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: clamp(1.25rem, 2.4vw, 1.75rem);
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+/* ===== 區塊 ===== */
+.site .sec { padding: clamp(3.5rem, 8vw, 6.5rem) 0; }
+.site .sec-soft { background: var(--soft); }
+.site .sec-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 2rem;
+}
+.site .link-more {
+  display: inline-block;
+  padding: 0.6rem 0;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 2px solid var(--ink);
+}
+.site .link-more:hover { color: var(--blue); border-color: var(--blue); }
+
+/* ===== 頁首 ===== */
+.site .site-header {
+  background: var(--ink);
+  box-shadow: none;
+  border-bottom: 1px solid #2c4a6b;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+}
+.site .site-header-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.5rem;
+  padding-top: 0.875rem;
+  padding-bottom: 0.875rem;
+}
+.site .site-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  margin-right: auto;
+  color: #fff;
+  text-decoration: none;
+  font-family: var(--serif);
+  font-weight: 900;
+  font-size: 1.2rem;
+  line-height: 1.3;
+}
+.site .site-brand:hover { color: #fff; }
+.site .site-brand img {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 8px;
+  background: #fff;
+  object-fit: contain;
+  padding: 4px;
+}
+.site .site-nav-toggle {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.site .site-nav { display: flex; flex-wrap: wrap; gap: 0 0.25rem; }
+.site .site-header .nav-link {
+  color: #fff;
+  font-weight: 500;
+  font-size: 1rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 0;
+  background: none;
+  border-bottom: 2px solid transparent;
+}
+.site .site-header .nav-link:hover { color: var(--yellow); background: none; }
+.site .site-header .nav-link.router-link-exact-active {
+  color: var(--yellow);
+  background: none;
+  border-bottom-color: var(--yellow);
+}
+@media (max-width: 767.98px) {
+  .site .site-brand { font-size: 1.05rem; }
+  .site .site-nav { display: none; flex-basis: 100%; flex-direction: column; padding: 0.5rem 0 0.25rem; }
+  .site .site-nav.is-open { display: flex; }
+  .site .site-header .nav-link { padding: 0.75rem 0; border-bottom: 1px solid #2c4a6b; }
+  .site .site-header .nav-link.router-link-exact-active { border-bottom-color: #2c4a6b; }
+}
+
+/* ===== 首頁主視覺 ===== */
+.site .home-hero { background: var(--ink); }
+.site .home-hero-img { display: block; width: 100%; height: auto; }
+
+.site .home-mission { background: var(--yellow); color: var(--ink); }
+.site .home-mission-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem 3rem;
+  padding-top: 3rem;
+  padding-bottom: 3rem;
+}
+.site .home-mission-text {
+  flex: 1 1 30rem;
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: clamp(1.15rem, 2.2vw, 1.6rem);
+  line-height: 1.7;
+}
+.site .home-mission-actions { display: flex; flex-wrap: wrap; gap: 1rem; }
+
+/* ===== 內頁標題帶 ===== */
+.site .page-hero { background: var(--ink); color: #fff; padding: clamp(2.75rem, 7vw, 4.5rem) 0; }
+.site .page-hero-title {
+  margin: 0.5rem 0 0;
+  font-family: var(--serif);
+  font-weight: 900;
+  font-size: clamp(2.25rem, 6vw, 4.25rem);
+  line-height: 1.2;
+}
+.site .page-hero-lead { margin: 0.75rem 0 0; max-width: 36rem; font-size: 1.15rem; color: #d5dfea; }
+
+/* ===== 按鈕 ===== */
+.site .btn {
+  border-radius: 0;
+  font-weight: 700;
+  padding: 0.7rem 1.6rem;
+  transform: none;
+  box-shadow: none;
+}
+.site .btn-sm { padding: 0.35rem 0.9rem; }
+.site .btn-lg { padding: 0.95rem 2rem; font-size: 1.1rem; }
+.site .btn-primary { background-color: var(--ink); border-color: var(--ink); color: #fff; }
+.site .btn-primary:hover,
+.site .btn-primary:focus-visible { background-color: var(--blue); border-color: var(--blue); color: #fff; transform: none; box-shadow: none; }
+.site .btn-primary:disabled { background-color: #5d7189; border-color: #5d7189; color: #fff; opacity: 1; }
+.site .btn-outline-primary { color: var(--ink); border-color: var(--ink); background: transparent; }
+.site .btn-outline-primary:hover { background-color: var(--ink); border-color: var(--ink); color: #fff; transform: none; }
+.site .btn-secondary { background: #fff; border-color: var(--ink); color: var(--ink); }
+.site .btn-secondary:hover { background: var(--soft); }
+.site .badge.bg-secondary { background-color: #5d7189 !important; border-radius: 0; font-weight: 500; padding: 0.5em 0.9em; }
+.site .spinner-border { color: var(--blue) !important; }
+
+/* ===== 首頁課程列 ===== */
+.site .course-rows { list-style: none; margin: 0; padding: 0; background: #fff; border-top: 2px solid var(--ink); }
+.site .course-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  padding: 1.5rem clamp(1rem, 3vw, 2rem);
+  border-bottom: 1px solid #d8dfe7;
+}
+.site .course-row-main {
+  flex: 1 1 20rem;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 2.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.site .course-row-time { flex: 0 0 15rem; max-width: 100%; font-family: var(--serif); font-weight: 900; font-size: 1.2rem; color: var(--blue); }
+.site .course-row-body { flex: 1 1 16rem; min-width: 0; display: flex; flex-direction: column; }
+.site .course-row-title { font-weight: 700; font-size: 1.3rem; line-height: 1.45; }
+.site .course-row-main:hover .course-row-title { color: var(--blue); }
+.site .course-row-meta { display: flex; flex-wrap: wrap; gap: 0 1.25rem; font-size: 0.975rem; color: var(--ink-sub); }
+.site .course-row.is-ended .course-row-time { color: #5d7189; }
+
+/* ===== 課程卡（課程頁） ===== */
+.site .course-card { height: 100%; display: flex; flex-direction: column; border-top: 2px solid var(--ink); background: #fff; }
+.site .course-card.is-ended { opacity: 0.78; }
+.site .course-card-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.25rem 0 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.site .course-card-img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; margin-bottom: 0.5rem; }
+.site .course-card-time { font-family: var(--serif); font-weight: 900; font-size: 1.1rem; color: var(--blue); }
+.site .course-card-title { font-family: var(--serif); font-weight: 600; font-size: 1.45rem; line-height: 1.45; }
+.site .course-card-main:hover .course-card-title { color: var(--blue); }
+.site .course-card-meta { display: flex; flex-direction: column; font-size: 0.975rem; color: var(--ink-sub); }
+.site .course-card-meta strong { display: inline-block; min-width: 3.25rem; color: var(--ink); }
+.site .course-card-foot { padding-top: 1rem; }
+
+/* ===== 消息 ===== */
+.site .news-item {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1.25rem 0 0;
+  border: 0;
+  border-top: 2px solid var(--ink);
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.site .news-item-img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; margin-bottom: 0.4rem; }
+.site .news-item-date { font-size: 0.9rem; color: #4a5d72; }
+.site .news-item-title { font-family: var(--serif); font-weight: 600; font-size: 1.45rem; line-height: 1.5; }
+.site .news-item:hover .news-item-title { color: var(--blue); }
+.site .news-item-text { font-size: 0.975rem; color: var(--ink-sub); }
+
+/* ===== 活動花絮 ===== */
+.site .album-card { display: flex; flex-direction: column; gap: 0.6rem; color: var(--ink); text-decoration: none; }
+.site .album-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #dce6f0; }
+.site .album-card-title { font-weight: 700; line-height: 1.5; }
+.site .album-card:hover .album-card-title { color: var(--blue); }
+
+/* ===== 成員 ===== */
+.site .member-list { border-top: 2px solid var(--ink); }
+.site .member-item { display: flex; flex-wrap: wrap; gap: 1.5rem 3rem; padding: 2.5rem 0; border-bottom: 1px solid var(--line); }
+.site .member-photo { flex: 0 0 220px; width: 220px; max-width: 100%; aspect-ratio: 1 / 1; object-fit: cover; align-self: flex-start; }
+.site .member-body { flex: 1 1 22rem; min-width: 0; }
+.site .member-name { margin: 0; font-family: var(--serif); font-weight: 900; font-size: 1.75rem; }
+.site .member-tags { margin: 0.25rem 0 1rem; font-weight: 700; color: var(--blue); }
+.site .rich-text { overflow-wrap: anywhere; }
+.site .rich-text img { max-width: 100%; height: auto; }
+
+/* ===== 名單／聯絡資料 ===== */
+.site .org-list { margin: 0; border-top: 2px solid var(--ink); }
+.site .org-list > div { display: flex; flex-wrap: wrap; gap: 0.25rem 2rem; padding: 1.1rem 0; border-bottom: 1px solid var(--line); }
+.site .org-list dt { flex: 0 0 6rem; font-weight: 700; }
+.site .org-list dd { flex: 1 1 14rem; margin: 0; overflow-wrap: anywhere; }
+
+/* ===== 課程須知 ===== */
+.site .accordion { --bs-accordion-border-radius: 0; --bs-accordion-inner-border-radius: 0; border-top: 2px solid var(--ink); }
+.site .accordion-item { border: 0; border-bottom: 1px solid var(--line); margin: 0; background: transparent; }
+.site .accordion-button {
+  background: transparent !important;
+  color: var(--ink) !important;
+  font-weight: 700;
+  font-size: 1.15rem;
+  padding: 1.25rem 0.25rem;
+  box-shadow: none;
+}
+.site .accordion-button:not(.collapsed) { color: var(--blue) !important; }
+.site .accordion-button:focus-visible { outline: 3px solid var(--blue); outline-offset: -3px; }
+.site .accordion-body { background: transparent; border-left: 0; padding: 0 0.25rem 1.5rem; color: var(--ink-sub); }
+.site .accordion-body li { margin-bottom: 0.5rem; }
+
+/* ===== 視窗與表單 ===== */
+.site .modal-content { border-radius: 0; border-top: 4px solid var(--yellow); color: var(--ink); }
+.site .modal-title { font-family: var(--serif); font-weight: 900; font-size: 1.4rem; color: var(--ink); }
+.site .modal-footer { border-top: 1px solid var(--line); }
+.site .modal-body img { max-width: 100%; height: auto; }
+.site .form-label { font-weight: 700; }
+.site .form-control { border-radius: 0; border: 1px solid var(--ink); padding: 0.7rem 0.9rem; }
+.site .form-control:focus { border-color: var(--blue); box-shadow: 0 0 0 0.2rem rgba(0, 104, 183, 0.2); }
+.site .form-control[readonly] { background: var(--soft); }
+.site .form-check-input { border-color: var(--ink); border-radius: 0; }
+.site .form-check-input:checked { background-color: var(--ink); border-color: var(--ink); }
+.site .alert { border-radius: 0; }
+
+/* ===== 頁尾 ===== */
+.site .site-footer { background: var(--ink); color: #fff; padding: 4rem 0 1.5rem; margin-top: 0; }
+.site .site-footer-in { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2rem 3rem; }
+.site .site-footer-brand { flex: 1 1 20rem; display: flex; align-items: center; gap: 1.25rem; }
+.site .site-footer-logo { flex: none; border-radius: 8px; }
+.site .site-footer-h { margin: 0 0 0.75rem; font-size: 1rem; font-weight: 700; letter-spacing: 0.08em; color: #fff; }
+.site .site-footer-name { font-family: var(--serif); font-weight: 900; font-size: 1.6rem; }
+.site .site-footer-en { font-size: 0.9rem; color: #b8c7d9; }
+.site .site-footer-contact { flex: 1 1 16rem; font-size: 1rem; color: #d5dfea; }
+.site .site-footer a { color: #fff; text-decoration: none; }
+.site .site-footer a:hover { color: var(--yellow); }
+.site .site-footer-social { display: flex; gap: 0.25rem; align-items: flex-start; }
+.site .site-footer-social a { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; color: var(--yellow); }
+.site .site-footer-social a:hover { color: #fff; }
+.site .site-footer-social .site-footer-admin { opacity: 0; }
+.site .site-footer-copy { margin: 3rem 0 0; padding-top: 1.5rem; border-top: 1px solid #2c4a6b; text-align: center; font-size: 0.875rem; color: #b8c7d9; }

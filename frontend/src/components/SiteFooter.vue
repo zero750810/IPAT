@@ -3,46 +3,48 @@ import { CONTACT_EMAIL } from '../../../shared/association'
 </script>
 
 <template>
-  <footer class="site-footer text-white py-4 mt-5">
+  <footer class="site-footer">
     <div class="container">
-      <div class="row">
-        <div class="col-md-4 mb-3 mb-md-0 text-center text-md-start">
-          <img src="/img/logo-150x150.jpeg" alt="IPAT Logo" class="img-fluid mb-2" style="max-width: 100px;">
-          <p class="small">International Play Association Taiwan Branch<br>國際遊戲協會台灣分會</p>
+      <div class="site-footer-in">
+        <div class="site-footer-brand">
+          <img src="/img/logo-150x150.jpeg" alt="IPAT Logo" width="72" height="72" class="site-footer-logo">
+          <div>
+            <div class="site-footer-en">International Play Association Taiwan Branch</div>
+            <div class="site-footer-name">國際遊戲協會台灣分會</div>
+          </div>
         </div>
-        <div class="col-md-4 mb-3 mb-md-0">
-          <h6>聯絡資訊</h6>
-          <p class="small mb-1">
-            <i class="bi bi-geo-alt-fill me-1"></i>116台北市文山區景福街3巷21號
+        <div class="site-footer-contact">
+          <h2 class="site-footer-h">聯絡資訊</h2>
+          <p class="mb-1">
+            <i class="bi bi-geo-alt-fill me-2" aria-hidden="true"></i>116台北市文山區景福街3巷21號
           </p>
-          <p class="small mb-0">
-            <i class="bi bi-envelope-fill me-1"></i>
-            <a :href="`mailto:${CONTACT_EMAIL}`" class="text-white text-decoration-none">{{ CONTACT_EMAIL }}</a>
+          <p class="mb-0">
+            <i class="bi bi-envelope-fill me-2" aria-hidden="true"></i>
+            <a :href="`mailto:${CONTACT_EMAIL}`">{{ CONTACT_EMAIL }}</a>
           </p>
         </div>
-        <div class="col-md-4 text-center text-md-end">
-          <h6>社群媒體</h6>
-          <div class="d-flex justify-content-center justify-content-md-end gap-3 fs-4">
-            <a href="https://www.facebook.com/IPAT-International-Play-Association-Taiwan-Branch-106772071551600" target="_blank" class="text-white">
-              <i class="bi bi-facebook"></i>
-            </a>
-            <a href="https://line.me/R/ti/g/QErEEYyMhK" target="_blank" class="text-white">
-              <i class="bi bi-line"></i>
-            </a>
-            <a href="https://twitter.com/ipataiwan1" target="_blank" class="text-white">
-              <i class="bi bi-twitter-x"></i>
-            </a>
-            <a href="https://www.instagram.com/ipataiwan/" target="_blank" class="text-white">
-              <i class="bi bi-instagram"></i>
-            </a>
-            <RouterLink to="/admin" class="text-white" style="opacity: 0;">
-              <i class="bi bi-gear"></i>
-            </RouterLink>
+        <div>
+          <h2 class="site-footer-h">社群媒體</h2>
+          <div class="site-footer-social">
+          <a href="https://www.facebook.com/IPAT-International-Play-Association-Taiwan-Branch-106772071551600" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
+            <i class="bi bi-facebook" aria-hidden="true"></i>
+          </a>
+          <a href="https://line.me/R/ti/g/QErEEYyMhK" target="_blank" rel="noopener noreferrer" aria-label="LINE">
+            <i class="bi bi-line" aria-hidden="true"></i>
+          </a>
+          <a href="https://twitter.com/ipataiwan1" target="_blank" rel="noopener noreferrer" aria-label="X（Twitter）">
+            <i class="bi bi-twitter-x" aria-hidden="true"></i>
+          </a>
+          <a href="https://www.instagram.com/ipataiwan/" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+            <i class="bi bi-instagram" aria-hidden="true"></i>
+          </a>
+          <RouterLink to="/admin" class="site-footer-admin" aria-label="後台">
+            <i class="bi bi-gear" aria-hidden="true"></i>
+          </RouterLink>
           </div>
         </div>
       </div>
-      <hr class="my-3">
-      <p class="text-center small mb-0">&copy; Copyright 2025. 網頁設計 By Zero.Lin</p>
+      <p class="site-footer-copy">&copy; Copyright 2025. 網頁設計 By Zero.Lin</p>
     </div>
   </footer>
 </template>
