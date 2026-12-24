@@ -1,53 +1,45 @@
 <template>
   <div>
+    <PageHero title="成員介紹" eyebrow="MEMBERS" />
+
     <!-- 成員列表 -->
-    <section class="py-5">
+    <section class="sec">
       <div class="container">
-        <SectionTitle title="成員介紹" />
         <LoadingSpinner v-if="loading" />
-        <p v-else-if="loadError" class="text-danger mt-4" role="alert">
+        <p v-else-if="loadError" class="text-danger" role="alert">
           {{ loadError }}
           <button type="button" class="btn btn-sm btn-outline-primary ms-2" @click="load">重試</button>
         </p>
-        <div v-else class="row mt-4">
-          <div
+        <div v-else class="member-list">
+          <article
             v-for="member in members"
             :key="member.id"
-            class="col-md-12 mb-4"
+            class="member-item"
           >
-            <div class="card member-card">
-              <div class="row g-0">
-                <div class="col-md-1"></div>
-                <div class="col-md-3">
-                  <img
-                    :src="imageErrors.has(member.id) || !member.image_url ? FALLBACK_IMAGE : member.image_url"
-                    class="img-fluid rounded-start"
-                    :alt="member.name"
-                    @error="onImageError(member.id)"
-                  />
-                </div>
-                <div class="col-md-7">
-                  <div class="card-body">
-                    <h5>{{ member.name }} - {{ parseTags(member.tags).join('、') }}</h5>
-                    <p v-html="safeHtml(member.introduction)"></p>
-                    <div v-if="parseUrls(member.urls).length">
-                      <a
-                        v-for="(urlItem, index) in parseUrls(member.urls)"
-                        :key="index"
-                        :href="urlItem.link"
-                        class="btn btn-outline-primary me-2 mb-2"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {{ urlItem.text }}
-                      </a>
-                    </div>
-                  </div>
-                </div>
-                <div class="col-md-1"></div>
+            <img
+              :src="imageErrors.has(member.id) || !member.image_url ? FALLBACK_IMAGE : member.image_url"
+              class="member-photo"
+              :alt="member.name"
+              @error="onImageError(member.id)"
+            />
+            <div class="member-body">
+              <h2 class="member-name">{{ member.name }}</h2>
+              <p v-if="parseTags(member.tags).length" class="member-tags">{{ parseTags(member.tags).join('、') }}</p>
+              <div class="rich-text" v-html="safeHtml(member.introduction)"></div>
+              <div v-if="parseUrls(member.urls).length" class="mt-3">
+                <a
+                  v-for="(urlItem, index) in parseUrls(member.urls)"
+                  :key="index"
+                  :href="urlItem.link"
+                  class="btn btn-outline-primary me-2 mb-2"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ urlItem.text }}
+                </a>
               </div>
             </div>
-          </div>
+          </article>
         </div>
       </div>
     </section>
@@ -58,7 +50,7 @@
 import { ref, onMounted } from 'vue'
 import { useMembers } from '../composables/useApi'
 import { parseUrls, safeHtml } from '../utils/content'
-import SectionTitle from '../components/SectionTitle.vue'
+import PageHero from '../components/PageHero.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
 
 const { members, loading, fetchMembers } = useMembers()

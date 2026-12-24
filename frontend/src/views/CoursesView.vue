@@ -1,15 +1,62 @@
 <template>
   <div>
-    <!-- 課程須知 -->
-    <section class="py-5">
+    <PageHero title="課程介紹" eyebrow="COURSES" />
+
+    <!-- 最新課程 -->
+    <section class="sec">
       <div class="container">
-        <SectionTitle title="課程須知" />
+        <SectionTitle title="最新課程" eyebrow="OPEN NOW" />
+        <LoadingSpinner v-if="loading" />
+        <p v-else-if="loadError" class="text-danger mt-4" role="alert">
+          {{ loadError }}
+          <button type="button" class="btn btn-sm btn-outline-primary ms-2" @click="load">重試</button>
+        </p>
+        <p v-else-if="activeCourses.length === 0" class="text-sub mt-4">目前沒有開放的課程</p>
+        <div v-else class="row g-4 mt-0">
+          <div
+            v-for="course in activeCourses"
+            :key="course.id"
+            class="col-sm-6 col-lg-4"
+          >
+            <article class="course-card" :class="{ 'is-ended': ended(course) }">
+              <button type="button" class="course-card-main" @click="openDetail(course)">
+                <img v-if="course.image_url" :src="course.image_url" class="course-card-img" :alt="course.title" />
+                <span class="course-card-time">{{ formatCourseTime(course.start_date, course.end_date) }}</span>
+                <span class="course-card-title">{{ course.title }}</span>
+                <span class="course-card-meta">
+                  <span><strong>講師</strong>{{ course.teacher }}</span>
+                  <span><strong>費用</strong>{{ formatPrice(course.price) }}</span>
+                  <span v-if="course.capacity > 0"><strong>名額</strong>{{ formatSeats(course, ended(course)) }}</span>
+                </span>
+                <span v-if="!ended(course) && isFull(course)" class="text-danger">已額滿，可報名候補</span>
+              </button>
+              <div class="course-card-foot">
+                <span v-if="ended(course)" class="badge bg-secondary">已結束</span>
+                <button
+                  v-else
+                  type="button"
+                  class="btn btn-primary w-100"
+                  @click="openRegistration(course)"
+                >
+                  {{ isFull(course) ? '報名候補' : '報名' }}
+                </button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 課程須知 -->
+    <section class="sec sec-soft">
+      <div class="container">
+        <SectionTitle title="課程須知" eyebrow="NOTICE" />
         <div class="accordion mt-4" id="courseNoticeAccordion">
           <!-- Item 1 -->
           <div class="accordion-item">
             <h2 class="accordion-header" id="headingOne">
               <button
-                class="accordion-button collapsed bg-primary text-white"
+                class="accordion-button collapsed"
                 type="button"
                 data-bs-toggle="collapse"
                 data-bs-target="#collapseOne"
@@ -38,7 +85,7 @@
           <div class="accordion-item">
             <h2 class="accordion-header" id="headingTwo">
               <button
-                class="accordion-button collapsed bg-primary text-white"
+                class="accordion-button collapsed"
                 type="button"
                 data-bs-toggle="collapse"
                 data-bs-target="#collapseTwo"
@@ -66,7 +113,7 @@
           <div class="accordion-item">
             <h2 class="accordion-header" id="headingThree">
               <button
-                class="accordion-button collapsed bg-primary text-white"
+                class="accordion-button collapsed"
                 type="button"
                 data-bs-toggle="collapse"
                 data-bs-target="#collapseThree"
@@ -96,7 +143,7 @@
           <div class="accordion-item">
             <h2 class="accordion-header" id="headingFour">
               <button
-                class="accordion-button collapsed bg-primary text-white"
+                class="accordion-button collapsed"
                 type="button"
                 data-bs-toggle="collapse"
                 data-bs-target="#collapseFour"
@@ -125,62 +172,6 @@
       </div>
     </section>
 
-    <!-- 最新課程 -->
-    <section class="py-5 bg-light">
-      <div class="container">
-        <SectionTitle title="最新課程" />
-        <LoadingSpinner v-if="loading" />
-        <p v-else-if="loadError" class="text-danger mt-4" role="alert">
-          {{ loadError }}
-          <button type="button" class="btn btn-sm btn-outline-primary ms-2" @click="load">重試</button>
-        </p>
-        <p v-else-if="activeCourses.length === 0" class="text-muted mt-4">目前沒有開放的課程</p>
-        <div v-else class="row mt-4">
-          <div
-            v-for="course in activeCourses"
-            :key="course.id"
-            class="col-md-3 mb-4"
-          >
-            <div
-              class="card h-100"
-              :class="{ 'opacity-75': ended(course) }"
-              style="cursor: pointer"
-              @click="openDetail(course)"
-            >
-              <img v-if="course.image_url" :src="course.image_url" class="card-img-top" :alt="course.title" />
-              <div class="card-body d-flex flex-column">
-                <h5 class="card-title">{{ course.title }}</h5>
-                <p class="card-text mb-1">
-                  <strong>講師：</strong>{{ course.teacher }}
-                </p>
-                <p class="card-text mb-1">
-                  <strong>時間：</strong>{{ formatCourseTime(course.start_date, course.end_date) }}
-                </p>
-                <p class="card-text mb-1">
-                  <strong>費用：</strong>{{ formatPrice(course.price) }}
-                </p>
-                <p v-if="course.capacity > 0" class="card-text mb-1">
-                  <strong>名額：</strong>{{ formatSeats(course, ended(course)) }}
-                </p>
-                <p v-if="!ended(course) && isFull(course)" class="card-text mb-1 text-danger">已額滿，可報名候補</p>
-                <div class="mt-auto pt-2">
-                  <span v-if="ended(course)" class="badge bg-secondary">已結束</span>
-                  <button
-                    v-else
-                    type="button"
-                    class="btn btn-primary w-100"
-                    @click.stop="openRegistration(course)"
-                  >
-                    {{ isFull(course) ? '報名候補' : '報名' }}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <!-- 課程詳情 Modal -->
     <div
       v-if="showDetailModal && selectedCourse"
@@ -195,6 +186,7 @@
             <button
               type="button"
               class="btn-close"
+              aria-label="關閉"
               @click="showDetailModal = false"
             ></button>
           </div>
@@ -276,6 +268,7 @@
             <button
               type="button"
               class="btn-close"
+              aria-label="關閉"
               @click="showRegModal = false"
             ></button>
           </div>
@@ -396,6 +389,7 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { ApiError, useCourses, submitRegistration } from '../composables/useApi'
 import SectionTitle from '../components/SectionTitle.vue'
+import PageHero from '../components/PageHero.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
 import type { Course } from '../types'
 import { BANK, CONTACT_EMAIL, ORG_NAME } from '../../../shared/association'

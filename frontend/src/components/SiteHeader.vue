@@ -9,30 +9,30 @@ watch(() => route.fullPath, () => { isNavOpen.value = false })
 </script>
 
 <template>
-  <header class="site-header py-3">
-    <div class="container-fluid">
-      <div class="row align-items-center">
-        <div class="col-auto d-flex align-items-center">
-          <RouterLink to="/">
-            <img src="/img/logogif.gif" alt="IPAT Logo" class="img-fluid" style="max-width: 80px;">
-          </RouterLink>
-          <button class="btn d-md-none ms-auto" @click="isNavOpen = !isNavOpen">
-            <i class="bi bi-list fs-4"></i>
-          </button>
-        </div>
-        <div class="col" :class="{ 'd-none d-md-block': !isNavOpen }">
-          <nav class="d-flex justify-content-center">
-            <ul class="nav flex-column flex-md-row">
-              <li class="nav-item"><RouterLink class="nav-link" to="/">首頁</RouterLink></li>
-              <li class="nav-item"><RouterLink class="nav-link" to="/about">關於我們</RouterLink></li>
-              <li class="nav-item"><RouterLink class="nav-link" to="/members">成員介紹</RouterLink></li>
-              <li class="nav-item"><RouterLink class="nav-link" to="/news">最新消息</RouterLink></li>
-              <li class="nav-item"><RouterLink class="nav-link" to="/courses">課程介紹</RouterLink></li>
-              <li class="nav-item"><RouterLink class="nav-link" to="/contact">聯絡我們</RouterLink></li>
-            </ul>
-          </nav>
-        </div>
-      </div>
+  <header class="site-header">
+    <div class="container site-header-in">
+      <RouterLink to="/" class="site-brand">
+        <img src="/img/logo-150x150.jpeg" alt="" width="44" height="44">
+        <span>國際遊戲協會台灣分會</span>
+      </RouterLink>
+      <button
+        type="button"
+        class="site-nav-toggle d-md-none"
+        :aria-expanded="isNavOpen"
+        aria-controls="siteNav"
+        aria-label="選單"
+        @click="isNavOpen = !isNavOpen"
+      >
+        <i class="bi" :class="isNavOpen ? 'bi-x-lg' : 'bi-list'" aria-hidden="true"></i>
+      </button>
+      <nav id="siteNav" class="site-nav" :class="{ 'is-open': isNavOpen }" aria-label="主選單">
+        <RouterLink class="nav-link" to="/">首頁</RouterLink>
+        <RouterLink class="nav-link" to="/about">關於我們</RouterLink>
+        <RouterLink class="nav-link" to="/members">成員介紹</RouterLink>
+        <RouterLink class="nav-link" to="/news">最新消息</RouterLink>
+        <RouterLink class="nav-link" to="/courses">課程介紹</RouterLink>
+        <RouterLink class="nav-link" to="/contact">聯絡我們</RouterLink>
+      </nav>
     </div>
   </header>
 </template>
