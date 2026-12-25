@@ -12,7 +12,7 @@
 | `FIREBASE_SCRYPT_SIGNER_KEY`、`FIREBASE_SCRYPT_SALT_SEPARATOR` | 舊站 Firebase 密碼雜湊參數（機密）；`rounds`、`memCost` 非機密，在 `wrangler.toml` 的 `[vars]` |
 
 - 本機：複製 `.dev.vars.example` 為 `.dev.vars`（已在 `.gitignore`）並填值。
-- 正式環境：`npx wrangler secret put <名稱>`（上線另卡處理）。換新的 `JWT_SECRET` 會讓舊 token 失效。
+- 正式環境：`npx wrangler secret put <名稱>`。換新的 `JWT_SECRET` 會讓舊 token 失效。
 - 新增帳號或忘記密碼：`npm run admin:set-password -- --email <登入名> --local`（或 `--remote`），密碼從 stdin 輸入；帳號存在就覆寫，不存在就新增。
 - 匯入舊站帳號：`npm run admin:import-firebase -- --file <Firebase 帳號 JSON> --local|--remote`。帳號檔含雜湊，放在 repo 外；已存在的帳號不覆寫。舊站帳號首次登入成功後，雜湊自動改存新站格式。
 - 舊站雜湊登入需要 `nodejs_compat`（已在 `wrangler.toml`）與上述兩個機密；缺少時只有舊站雜湊的帳號登入回 503。
@@ -31,7 +31,7 @@ npm run dev                                         # 一個網址同時提供�
 
 ## 資料表修改
 
-用 `migrations/` 記錄，新增一支編號遞增的 `.sql`，不要改已套用的舊檔。`0001_init.sql` 是原本的完整結構，`0002` 加報名的報到與匯款欄位。
+用 `migrations/` 記錄，新增一支編號遞增的 `.sql`，不要改已套用的舊檔。`0001_init.sql` 是原本的完整結構，之後各支依序加報名狀態與匯款、候補、管理員帳號、寄信紀錄、文章。
 
 ## 文章專區
 
