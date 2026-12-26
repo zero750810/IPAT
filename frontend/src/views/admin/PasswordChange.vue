@@ -25,7 +25,9 @@ const handleSubmit = async () => {
   }
   loading.value = true
   try {
-    await create('password', { current_password: currentPassword.value, new_password: newPassword.value } as never)
+    const { token } = await create('password', { current_password: currentPassword.value, new_password: newPassword.value } as never) as unknown as { token?: string }
+    // 改密碼後舊登入全部失效，換成後端給的新登入，這台不用重登
+    if (token) localStorage.setItem('admin_token', token)
     done.value = true
     currentPassword.value = ''
     newPassword.value = ''

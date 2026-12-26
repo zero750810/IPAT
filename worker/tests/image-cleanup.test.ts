@@ -36,10 +36,10 @@ test('副檔名與格式說是 png，內容是文字 → 400，且不存檔', as
 test('JPEG、PNG、GIF、WebP 檔頭都收；type 與檔頭不符就擋', async () => {
   const s = setup()
   const heads: Array<[string, Uint8Array]> = [
-    ['image/jpeg', bytes(0xff, 0xd8, 0xff, 0xe0)],
-    ['image/png', bytes(0x89, 0x50, 0x4e, 0x47)],
+    ['image/jpeg', new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, 1, 2, 0xff, 0xd9])],
+    ['image/png', new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130])],
     ['image/gif', bytes(...ascii('GIF89a'))],
-    ['image/webp', new Uint8Array([...ascii('RIFF'), 1, 2, 3, 4, ...ascii('WEBP')])],
+    ['image/webp', new Uint8Array([...ascii('RIFF'), 4, 0, 0, 0, ...ascii('WEBP')])],
   ]
   for (const [type, head] of heads) {
     assert.equal((await s.upload(new File([head], 'x', { type }))).status, 201, type)

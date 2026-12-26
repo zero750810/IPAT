@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Hono } from 'hono'
 import { adminRoutes } from '../src/routes/admin'
-import { createToken } from '../src/middleware/auth'
+import { createToken, passwordVersion } from '../src/middleware/auth'
 import type { Env } from '../src/index'
 
 export const username = 'local-test-admin'
@@ -72,8 +72,10 @@ export function adminApp(bindings: Partial<Env['Bindings']>) {
   }
 }
 
-export async function adminHeaders(extra: Record<string, string> = {}) {
-  const token = await createToken({ username, role: 'admin' }, jwtSecret)
+// 測試帳號預設的佔位雜湊；測試若換過密碼，把新的雜湊傳進來
+export const placeholderHash = 'pbkdf2-sha256$placeholder'
+export async function adminHeaders(extra: Record<string, string> = {}, passwordHash = placeholderHash) {
+  const token = await createToken({ username, role: 'admin', pv: await passwordVersion(passwordHash, jwtSecret) }, jwtSecret)
   return { Authorization: `Bearer ${token}`, ...extra }
 }
 

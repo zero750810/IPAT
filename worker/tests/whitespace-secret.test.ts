@@ -1,11 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Hono } from 'hono'
-import { authMiddleware, createToken } from '../src/middleware/auth'
+import { authMiddleware, createToken, passwordVersion } from '../src/middleware/auth'
 import { adminRoutes } from '../src/routes/admin'
 import { hashPassword } from '../src/lib/password'
 import type { Env } from '../src/index'
-import { createDb } from './helpers'
+import { createDb, placeholderHash } from './helpers'
 
 const username = 'local-test-admin'
 const password = 'local-test-password'
@@ -65,7 +65,7 @@ test('existing secret boundaries and valid secret behavior remain intact', async
   for (const secret of ['', 'short', 'change-me-in-production', ` ${'x'.repeat(30)} `]) {
     await assert.rejects(createToken({ username, role: 'admin' }, secret))
   }
-  const token = await createToken({ username, role: 'admin' }, validSecret)
+  const token = await createToken({ username, role: 'admin', pv: await passwordVersion(placeholderHash, validSecret) }, validSecret)
   const app = new Hono<Env>()
   app.use('/private', authMiddleware)
   app.get('/private', (c) => c.text('ok'))
@@ -81,7 +81,7 @@ test('existing role, header and expiration checks remain enforced', async () => 
   const tokens = [
     await createToken({ username, role: 'viewer' }, validSecret),
     await signedToken(validSecret, { alg: 'none', typ: 'JWT' }),
-    await signedToken(validSecret, undefined, { username, role: 'admin', exp: Date.now() - 1000 }),
+    await signedToken(validSecret, undefined, { username, role: 'admin', exp: Date.now() - 1000, pv: await passwordVersion(placeholderHash, validSecret) }),
   ]
   const expectedStatuses = [403, 401, 401]
   for (const [index, token] of tokens.entries()) {
