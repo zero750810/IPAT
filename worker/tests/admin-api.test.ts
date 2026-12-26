@@ -70,7 +70,7 @@ async function upload(app: ReturnType<typeof setup>['app'], category: string, fi
 
 test('each upload of the same kind gets a new url and stores the file', async () => {
   const { app, store } = setup()
-  const png = () => new File([new Uint8Array([137, 80, 78, 71])], 'a.png', { type: 'image/png' })
+  const png = () => new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130])], 'a.png', { type: 'image/png' })
   const a = (await (await upload(app, 'news', png())).json()) as { url: string }
   const b = (await (await upload(app, 'news', png())).json()) as { url: string }
   assert.match(a.url, /^\/images\/news\/[0-9a-f-]{36}\.png$/)
@@ -81,7 +81,7 @@ test('each upload of the same kind gets a new url and stores the file', async ()
 
 test('upload checks login, category, file type and size', async () => {
   const { app } = setup()
-  const png = new File([new Uint8Array([137, 80, 78, 71])], 'a.png', { type: 'image/png' })
+  const png = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130])], 'a.png', { type: 'image/png' })
   assert.equal((await upload(app, 'news', png, false)).status, 401)
   assert.equal((await upload(app, 'photo-album', png)).status, 201)
   assert.equal((await upload(app, 'hack', png)).status, 400)

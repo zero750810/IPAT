@@ -2,11 +2,12 @@ import { Hono } from 'hono'
 import type { Env } from '../index'
 import { adminArticlesRoutes } from './admin-articles'
 import { acceptedCountSql } from '../lib/capacity'
-import { authMiddleware, createToken } from '../middleware/auth'
+import { authMiddleware, issueAdminToken } from '../middleware/auth'
 import { authenticateAdmin, normalizeLoginName } from '../lib/admin-auth'
 import { hashPassword } from '../lib/password'
 import { sendConfirmation, sendDueReminders } from '../lib/notify'
 import { deleteImageIfUnused, sniffImageType } from '../lib/images'
+import { stripMetadata } from '../lib/image-metadata'
 import { cleanRequiredText, isOptionalNonNegativeInt, NUMBER_ERROR } from '../lib/validate'
 import { isEndBeforeStart } from '../../../shared/course-time'
 import { EMAIL_PATTERN, PHONE_PATTERN, MAX_NAME_LENGTH, NAME_TOO_LONG, EMAIL_INVALID, PHONE_INVALID } from '../lib/contact'
@@ -41,7 +42,7 @@ adminRoutes.post('/login', async (c) => {
   if (!c.env.JWT_SECRET || c.env.JWT_SECRET === 'change-me-in-production' || c.env.JWT_SECRET.trim().length < 32) {
     return c.json({ error: '後台金鑰尚未安全設定' }, 503)
   }
-  const token = await createToken({ username: result.loginName, role: 'admin' }, c.env.JWT_SECRET)
+  const token = await issueAdminToken(c.env, result.loginName)
   return c.json({ token })
 })
 
@@ -67,7 +68,8 @@ adminRoutes.post('/password', async (c) => {
   await c.env.DB.prepare(
     `UPDATE admins SET password_hash = ?, hash_type = 'pbkdf2', firebase_salt = NULL WHERE email = ?`
   ).bind(await hashPassword(body.new_password), loginName).run()
-  return c.json({ message: '密碼已變更' })
+  // 舊登入全部失效，給目前這台一個新的
+  return c.json({ message: '密碼已變更', token: await issueAdminToken(c.env, loginName) })
 })
 
 // ===== 最新消息 CRUD =====
@@ -160,7 +162,7 @@ adminRoutes.post('/courses', async (c) => {
   ).bind(
     id, title, body.teacher || '', body.location || '', body.price || 0,
     body.start_date || '', body.end_date || '', body.capacity || 0,
-    body.active !== false ? 1 : 0, body.description || '', encodeList(body.urls), body.image_url || '',
+    body.active === undefined || body.active ? 1 : 0, body.description || '', encodeList(body.urls), body.image_url || '',
     now, now
   ).run()
 
@@ -472,8 +474,12 @@ adminRoutes.post('/upload/:category', async (c) => {
     return c.json({ error: '檔案內容不是有效的圖片，請換一張' }, 400)
   }
 
+  // 手機照片常帶拍攝資訊，存檔前拿掉；拆不開的檔不收
+  const data = stripMetadata(new Uint8Array(await file.arrayBuffer()), file.type)
+  if (!data) return c.json({ error: '圖片檔不完整或格式特殊，請另存一份再上傳' }, 400)
+
   const key = `${category}/${crypto.randomUUID()}.${ext}`
-  await c.env.IMAGES.put(key, file.stream(), {
+  await c.env.IMAGES.put(key, data, {
     httpMetadata: { contentType: file.type },
   })
 

@@ -6,7 +6,8 @@ import { adminApp, adminHeaders, createDb, username } from './helpers'
 
 async function setup(limiter?: RateLimit) {
   const { db, raw } = createDb()
-  raw.prepare('UPDATE admins SET password_hash = ? WHERE email = ?').run(await hashPassword('old-password-1'), username)
+  const hash = await hashPassword('old-password-1')
+  raw.prepare('UPDATE admins SET password_hash = ? WHERE email = ?').run(hash, username)
   const app = adminApp({ DB: db, LOGIN_LIMITER: limiter })
   const login = (password: string) => app.request('/api/admin/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.7' },
@@ -14,7 +15,7 @@ async function setup(limiter?: RateLimit) {
   })
   const change = async (body: unknown, auth = true) => app.request('/api/admin/password', {
     method: 'POST',
-    headers: auth ? await adminHeaders({ 'Content-Type': 'application/json' }) : { 'Content-Type': 'application/json' },
+    headers: auth ? await adminHeaders({ 'Content-Type': 'application/json' }, hash) : { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
   return { login, change }

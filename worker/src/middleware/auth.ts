@@ -15,14 +15,31 @@ export async function authMiddleware(c: Context<Env>, next: Next) {
     }
     // 帳號已從管理員表刪除＝權限被撤銷
     const row = typeof payload.username === 'string'
-      ? await c.env.DB.prepare('SELECT 1 AS ok FROM admins WHERE email = ?').bind(payload.username).first()
+      ? await c.env.DB.prepare('SELECT password_hash FROM admins WHERE email = ?').bind(payload.username).first<{ password_hash: string }>()
       : null
     if (!row) return c.json({ error: 'Token 無效或已過期' }, 401)
+    // 密碼換過（自己改、指令重設、刪掉重建）＝以前發出的登入全部失效
+    if (payload.pv !== await passwordVersion(row.password_hash, c.env.JWT_SECRET)) {
+      return c.json({ error: 'Token 無效或已過期' }, 401)
+    }
     c.set('user' as never, payload)
     await next()
   } catch {
     return c.json({ error: 'Token 無效或已過期' }, 401)
   }
+}
+
+// 目前密碼的指紋，放進 token；用 JWT_SECRET 算，看不出原本的雜湊
+export async function passwordVersion(passwordHash: string, secret: string): Promise<string> {
+  assertSecret(secret)
+  return (await sign(`pv:${passwordHash}`, secret)).slice(0, 22)
+}
+
+// 發登入 token：讀「現在」的密碼雜湊（舊站帳號登入當下會換成新雜湊，要讀換過的）
+export async function issueAdminToken(env: { DB: D1Database; JWT_SECRET: string }, loginName: string): Promise<string> {
+  const row = await env.DB.prepare('SELECT password_hash FROM admins WHERE email = ?').bind(loginName).first<{ password_hash: string }>()
+  if (!row) throw new Error('admin not found')
+  return createToken({ username: loginName, role: 'admin', pv: await passwordVersion(row.password_hash, env.JWT_SECRET) }, env.JWT_SECRET)
 }
 
 export async function createToken(payload: Record<string, unknown>, secret: string): Promise<string> {
